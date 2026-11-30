@@ -10,7 +10,7 @@ function Mailbox() {
     const [chatOpen, setChatOpen] = useState(false)
 
     return (
-        <div className="min-h-screen bg-gradient-to-br from-[#EEF1F8] via-[#F7F8FC] to-[#E9EDF5] text-slate-800">
+        <div className="min-h-screen bg-gradient-to-br from-[#F1EFFA] via-[#F7F8FC] to-[#E9EDF5] text-slate-800 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950 dark:text-slate-100">
 
             {/* EN-TÊTE GLOBAL */}
             <Header />
@@ -23,7 +23,7 @@ function Mailbox() {
 
                     <button
                         onClick={() => setChatOpen(true)}
-                        className="mb-4 flex items-center gap-3 rounded-xl bg-[#E45B52] px-4 py-3 font-semibold text-white shadow-sm transition hover:bg-[#D94B43]"
+                        className="mb-4 flex items-center gap-3 rounded-xl bg-gradient-to-br from-[#4B34C8] to-[#1F7AE0] px-4 py-3 font-semibold text-white shadow-sm transition hover:brightness-110"
                     >
                         <span className="text-xl">+</span>
                         Nouveau message
@@ -35,8 +35,8 @@ function Mailbox() {
                         <button
                             onClick={() => setSelected(1)}
                             className={`flex items-center gap-3 rounded-xl px-4 py-3 text-left transition ${selected === 1
-                                ? 'bg-white text-[#E45B52] font-semibold shadow-sm'
-                                : 'text-slate-600 hover:bg-white/60'
+                                ? 'bg-white text-[#4B34C8] dark:text-[#A99BFF] font-semibold shadow-sm dark:bg-slate-800'
+                                : 'text-slate-600 hover:bg-white/60 dark:text-slate-300 dark:hover:bg-slate-800/60'
                                 }`}
                         >
                             <Inboxicon size={21} strokeWidth={1.8}/>
@@ -46,8 +46,8 @@ function Mailbox() {
                         <button
                             onClick={() => setSelected(2)}
                             className={`flex items-center gap-3 rounded-xl px-4 py-3 text-left transition ${selected === 2
-                                ? 'bg-white text-[#E45B52] font-semibold shadow-sm'
-                                : 'text-slate-600 hover:bg-white/60'
+                                ? 'bg-white text-[#4B34C8] dark:text-[#A99BFF] font-semibold shadow-sm dark:bg-slate-800'
+                                : 'text-slate-600 hover:bg-white/60 dark:text-slate-300 dark:hover:bg-slate-800/60'
                                 }`}
                         >
                             <Send size={21} strokeWidth={1.8}/>
@@ -57,8 +57,8 @@ function Mailbox() {
                         <button
                             onClick={() => setSelected(3)}
                             className={`flex items-center gap-3 rounded-xl px-4 py-3 text-left transition ${selected === 3
-                                ? 'bg-white text-[#E45B52] font-semibold shadow-sm'
-                                : 'text-slate-600 hover:bg-white/60'
+                                ? 'bg-white text-[#4B34C8] dark:text-[#A99BFF] font-semibold shadow-sm dark:bg-slate-800'
+                                : 'text-slate-600 hover:bg-white/60 dark:text-slate-300 dark:hover:bg-slate-800/60'
                                 }`}
                         >
                             <Clock size={21} strokeWidth={1.8}/>
@@ -68,8 +68,8 @@ function Mailbox() {
                         <button
                             onClick={() => setSelected(4)}
                             className={`flex items-center gap-3 rounded-xl px-4 py-3 text-left transition ${selected === 4
-                                ? 'bg-white text-[#E45B52] font-semibold shadow-sm'
-                                : 'text-slate-600 hover:bg-white/60'
+                                ? 'bg-white text-[#4B34C8] dark:text-[#A99BFF] font-semibold shadow-sm dark:bg-slate-800'
+                                : 'text-slate-600 hover:bg-white/60 dark:text-slate-300 dark:hover:bg-slate-800/60'
                                 }`}
                         >
                             <MailOpen size={21} strokeWidth={1.8}/>
@@ -79,8 +79,8 @@ function Mailbox() {
                         <button
                             onClick={() => setSelected(5)}
                             className={`flex items-center gap-3 rounded-xl px-4 py-3 text-left transition ${selected === 5
-                                ? 'bg-white text-[#E45B52] font-semibold shadow-sm'
-                                : 'text-slate-600 hover:bg-white/60'
+                                ? 'bg-white text-[#4B34C8] dark:text-[#A99BFF] font-semibold shadow-sm dark:bg-slate-800'
+                                : 'text-slate-600 hover:bg-white/60 dark:text-slate-300 dark:hover:bg-slate-800/60'
                                 }`}
                         >
                             <Trash2 size={21} strokeWidth={1.8}/>
@@ -89,7 +89,7 @@ function Mailbox() {
 
                     </nav>
                     {/* DÉCONNEXION EN BAS */}
-                    <button className="mt-auto flex items-center gap-3 rounded-xl px-4 py-3 font-medium text-slate-600 transition hover:bg-red-50 hover:text-red-600">
+                    <button className="mt-auto flex items-center gap-3 rounded-xl px-4 py-3 font-medium text-slate-600 dark:text-slate-300 transition hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10 dark:hover:text-red-400">
                         <LogOut size={21} strokeWidth={1.8}/>
                         Déconnexion
                     </button>
@@ -97,7 +97,7 @@ function Mailbox() {
 
 
                 {/* ZONE DE DISCUSSION */}
-                <section className="flex-1 min-w-0 flex flex-col my-2 mr-2 ml-1 rounded-2xl border border-slate-200/80 bg-white/90 shadow-sm overflow-hidden">
+                <section className="flex-1 min-w-0 flex flex-col my-2 mr-2 ml-1 rounded-2xl border border-slate-200/80 bg-white/90 dark:border-slate-700 dark:bg-slate-900/90 shadow-sm overflow-hidden">
 
                     {selected === 1 ? (
                         <Inbox />
@@ -118,14 +118,14 @@ function Mailbox() {
 
                     <button
                         title="Contacts"
-                        className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 transition hover:bg-white hover:text-[#E45B52] hover:shadow-sm"
+                        className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 dark:text-slate-300 transition hover:bg-white dark:hover:bg-slate-800 hover:text-[#4B34C8] dark:hover:text-[#A99BFF] hover:shadow-sm"
                     >
                         <ContactRound size={21} strokeWidth={1.8} />
                     </button>
 
                     <button
                         title="Paramètres"
-                        className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 transition hover:bg-white hover:text-[#E45B52] hover:shadow-sm"
+                        className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 dark:text-slate-300 transition hover:bg-white dark:hover:bg-slate-800 hover:text-[#4B34C8] dark:hover:text-[#A99BFF] hover:shadow-sm"
                     >
                         <Settings size={21} strokeWidth={1.8} />
                     </button>

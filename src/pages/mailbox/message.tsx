@@ -1,5 +1,8 @@
-
+import { Video, VideoOff, PhoneOff, MessageCircle, MessageCircleOff } from 'lucide-react'
 import { useState } from 'react'
+import { findContact } from '../../data/contacts'
+import Chat from './chat'
+import type { ChatMessage } from './chat'
 
 type MessageProps = {
     onClose: () => void
@@ -9,6 +12,41 @@ function Message({ onClose }: MessageProps) {
     const [recipient, setRecipient] = useState('')
     const [subject, setSubject] = useState('')
     const [content, setContent] = useState('')
+    const [inCall, setInCall] = useState(false)
+    const [chatOpen, setChatOpen] = useState(false)
+    const [chats, setChats] = useState<Record<string, ChatMessage[]>>({})
+
+    const contact = findContact(recipient)
+    const canCall = contact?.online === true
+    // Le chat n'est possible que si la personne est en ligne
+    const showChat = chatOpen && canCall && !!contact
+
+    const chatTitle = !recipient
+        ? "Saisissez d'abord un destinataire"
+        : !contact
+            ? 'Destinataire inconnu : chat impossible'
+            : contact.online
+                ? `Discuter avec ${contact.name}`
+                : `${contact.name} n'est pas en ligne : envoyez-lui un e-mail`
+
+    const sendChat = (text: string) => {
+        if (!contact) return
+        const msg: ChatMessage = {
+            id: Date.now(),
+            mine: true,
+            text,
+            time: new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
+        }
+        setChats(prev => ({ ...prev, [contact.email]: [...(prev[contact.email] ?? []), msg] }))
+    }
+
+    const callTitle = !recipient
+        ? "Saisissez d'abord un destinataire"
+        : !contact
+            ? 'Destinataire inconnu : appel impossible'
+            : contact.online
+                ? `Appel vidéo avec ${contact.name}`
+                : `${contact.name} n'est pas en ligne : appel impossible`
 
     const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault()
@@ -18,28 +56,84 @@ function Message({ onClose }: MessageProps) {
     }
 
     return (
-        <div className="fixed bottom-5 right-6 z-50 flex h-[580px] max-h-[80vh] w-[520px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl">
+        <div className="fixed bottom-5 right-6 z-50 flex h-[580px] max-h-[80vh] w-[520px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900 shadow-2xl">
 
             {/* EN-TÊTE */}
-            <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
-                <h2 className="text-base font-semibold text-slate-700">
-                    Nouveau message
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 px-6 py-4">
+                <h2 className="text-base font-semibold text-slate-700 dark:text-slate-100">
+                    {showChat ? `Chat avec ${contact?.name}` : 'Nouveau message'}
                 </h2>
+
+                <div className="flex items-center gap-1">
+                <button
+                    type="button"
+                    onClick={() => canCall && setChatOpen(open => !open)}
+                    disabled={!canCall}
+                    title={chatTitle}
+                    aria-label={chatTitle}
+                    className={`rounded-lg px-3 py-2 transition ${canCall
+                        ? `${showChat ? 'text-[#4B34C8] dark:text-[#A99BFF]' : 'text-slate-500 dark:text-slate-300'} hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-[#4B34C8] dark:hover:text-[#A99BFF]`
+                        : 'cursor-not-allowed text-slate-300 dark:text-slate-600'
+                        }`}
+                >
+                    {canCall ? <MessageCircle size={19} /> : <MessageCircleOff size={19} />}
+                </button>
+
+                <button
+                    type="button"
+                    onClick={() => canCall && setInCall(true)}
+                    disabled={!canCall}
+                    title={callTitle}
+                    aria-label={callTitle}
+                    className={`rounded-lg px-3 py-2 transition ${canCall
+                        ? 'text-slate-500 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-[#4B34C8] dark:hover:text-[#A99BFF]'
+                        : 'cursor-not-allowed text-slate-300 dark:text-slate-600'
+                        }`}
+                >
+                    {canCall ? <Video size={19} /> : <VideoOff size={19} />}
+                </button>
 
                 <button
                     type="button"
                     onClick={onClose}
-                    className="rounded-lg px-3 py-2 text-slate-400 hover:bg-slate-100"
+                    className="rounded-lg px-3 py-2 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
                 >
                     ✕
                 </button>
+                </div>
             </div>
 
-            <form onSubmit={handleSubmit} className="flex flex-1 flex-col min-h-0">
+            {/* APPEL EN COURS */}
+            {inCall && contact && (
+                <div className="flex items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 bg-emerald-50 dark:bg-emerald-500/10 px-6 py-3">
+                    <span className="text-sm text-emerald-700 dark:text-emerald-400">
+                        Appel vidéo en cours avec {contact.name}…
+                    </span>
+                    <button
+                        type="button"
+                        onClick={() => setInCall(false)}
+                        className="flex items-center gap-2 rounded-lg bg-red-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-600"
+                    >
+                        <PhoneOff size={14} />
+                        Raccrocher
+                    </button>
+                </div>
+            )}
+
+            {showChat && contact && (
+                <Chat
+                    contact={contact}
+                    messages={chats[contact.email] ?? []}
+                    onSend={sendChat}
+                    onBackToMail={() => setChatOpen(false)}
+                />
+            )}
+
+            <form onSubmit={handleSubmit} className={`flex flex-1 flex-col min-h-0 ${showChat ? 'hidden' : ''}`}>
 
                 {/* DESTINATAIRE */}
-                <div className="flex items-center gap-4 border-b border-slate-100 px-6 py-4">
-                    <label className="w-12 text-sm text-slate-500">
+                <div className="flex items-center gap-4 border-b border-slate-100 dark:border-slate-800 px-6 py-4">
+                    <label className="w-12 text-sm text-slate-500 dark:text-slate-400">
                         À
                     </label>
 
@@ -47,15 +141,26 @@ function Message({ onClose }: MessageProps) {
                         type="email"
                         required
                         value={recipient}
-                        onChange={(e) => setRecipient(e.target.value)}
+                        onChange={(e) => {
+                            setRecipient(e.target.value)
+                            setInCall(false)
+                            setChatOpen(false)
+                        }}
                         placeholder="Adresse e-mail du destinataire"
-                        className="flex-1 bg-transparent text-sm text-slate-700 outline-none placeholder:text-slate-400"
+                        className="flex-1 bg-transparent text-sm text-slate-700 dark:text-slate-100 outline-none placeholder:text-slate-400"
                     />
+
+                    {contact && (
+                        <span className={`flex shrink-0 items-center gap-1.5 text-xs ${contact.online ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400 dark:text-slate-500'}`}>
+                            <span className={`h-2 w-2 rounded-full ${contact.online ? 'bg-emerald-500' : 'bg-slate-400 dark:bg-slate-600'}`} />
+                            {contact.online ? 'En ligne' : 'Hors ligne'}
+                        </span>
+                    )}
                 </div>
 
                 {/* OBJET */}
-                <div className="flex items-center gap-4 border-b border-slate-100 px-6 py-4">
-                    <label className="w-12 text-sm text-slate-500">
+                <div className="flex items-center gap-4 border-b border-slate-100 dark:border-slate-800 px-6 py-4">
+                    <label className="w-12 text-sm text-slate-500 dark:text-slate-400">
                         Objet
                     </label>
 
@@ -65,7 +170,7 @@ function Message({ onClose }: MessageProps) {
                         value={subject}
                         onChange={(e) => setSubject(e.target.value)}
                         placeholder="Objet du message"
-                        className="flex-1 bg-transparent text-sm text-slate-700 outline-none placeholder:text-slate-400"
+                        className="flex-1 bg-transparent text-sm text-slate-700 dark:text-slate-100 outline-none placeholder:text-slate-400"
                     />
                 </div>
 
@@ -75,14 +180,14 @@ function Message({ onClose }: MessageProps) {
                     value={content}
                     onChange={(e) => setContent(e.target.value)}
                     placeholder="Écrivez votre message..."
-                    className="flex-1 min-h-[200px] resize-none bg-transparent px-6 py-5 text-sm leading-7 text-slate-700 outline-none placeholder:text-slate-400"
+                    className="flex-1 min-h-[200px] resize-none bg-transparent px-6 py-5 text-sm leading-7 text-slate-700 dark:text-slate-100 outline-none placeholder:text-slate-400"
                 />
 
                 {/* PIED DE PAGE */}
-                <div className="flex items-center justify-end border-t border-slate-100 px-6 py-4">
+                <div className="flex items-center justify-end border-t border-slate-100 dark:border-slate-800 px-6 py-4">
                     <button
                         type="submit"
-                        className="flex items-center gap-2 rounded-lg bg-[#E45B52] px-5 py-2.5 text-sm font-medium text-white transition hover:bg-[#D94B43]"
+                        className="flex items-center gap-2 rounded-lg bg-gradient-to-br from-[#4B34C8] to-[#1F7AE0] px-5 py-2.5 text-sm font-medium text-white transition hover:brightness-110"
                     >
                         Envoyer
                         <span>➤</span>

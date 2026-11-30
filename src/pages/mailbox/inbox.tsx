@@ -1,4 +1,4 @@
-import { ContactRound, Settings, RefreshCw } from 'lucide-react'
+import { RefreshCw } from 'lucide-react'
 import { useState } from 'react'
 
 type Mail = {
@@ -124,17 +124,17 @@ function Inbox() {
     }
 
     return (
-        <div className="flex h-full min-h-0 flex-col bg-white">
+        <div className="flex h-full min-h-0 flex-col bg-white dark:bg-slate-900">
 
             {/* EN-TÊTE */}
-            <div className="flex items-center justify-between border-b border-slate-100 px-6 py-5">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 px-6 py-5">
 
                 {/* TITRE */}
                 <div>
-                    <h2 className="text-lg font-semibold text-slate-800">
+                    <h2 className="text-lg font-semibold text-slate-800 dark:text-slate-100">
                         Boîte de réception
                     </h2>
-                    <p className="mt-1 text-sm text-slate-400">
+                    <p className="mt-1 text-sm text-slate-400 dark:text-slate-500">
                         {mails.length} messages
                     </p>
                 </div>
@@ -144,7 +144,8 @@ function Inbox() {
                     <button
                         onClick={refresh}
                         title="Actualiser"
-                        className="flex h-10 items-center gap-2 rounded-lg px-3 text-sm text-slate-500 transition hover:text-[#E45B52]"
+                        aria-label="Actualiser"
+                        className="flex h-10 items-center gap-2 rounded-lg px-3 text-sm text-slate-500 dark:text-slate-300 transition hover:text-[#4B34C8] dark:hover:text-[#A99BFF]"
                     >
                         <RefreshCw size={17} />
                     </button>
@@ -153,7 +154,7 @@ function Inbox() {
             </div>
 
             {/* BARRE D'ACTIONS */}
-            <div className="flex items-center gap-3 border-y border-slate-100 px-6 py-3">
+            <div className="flex items-center gap-3 border-y border-slate-100 dark:border-slate-800 px-6 py-3">
                 <input
                     type="checkbox"
                     checked={
@@ -161,7 +162,7 @@ function Inbox() {
                         selectedIds.length === filteredMails.length
                     }
                     onChange={toggleAll}
-                    className="h-4 w-4 accent-[#E45B52]"
+                    className="h-4 w-4 accent-[#4B34C8]"
                     title="Tout sélectionner"
                 />
 
@@ -169,27 +170,27 @@ function Inbox() {
                     <>
                         <button
                             onClick={archiveSelected}
-                            className="rounded-lg px-3 py-2 text-sm text-slate-600 hover:bg-slate-100"
+                            className="rounded-lg px-3 py-2 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
                         >
                             Archiver
                         </button>
 
                         <button
                             onClick={markUnread}
-                            className="rounded-lg px-3 py-2 text-sm text-slate-600 hover:bg-slate-100"
+                            className="rounded-lg px-3 py-2 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
                         >
                             Non lu
                         </button>
 
                         <button
                             onClick={deleteSelected}
-                            className="rounded-lg px-3 py-2 text-sm text-red-500 hover:bg-red-50"
+                            className="rounded-lg px-3 py-2 text-sm text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10"
                         >
                             Supprimer
                         </button>
                     </>
                 ) : (
-                    <span className="text-sm text-slate-400">
+                    <span className="text-sm text-slate-400 dark:text-slate-500">
                         Sélectionnez un message pour afficher les actions
                     </span>
                 )}
@@ -199,21 +200,21 @@ function Inbox() {
             <div className="flex-1 overflow-y-auto">
 
                 {filteredMails.length === 0 ? (
-                    <div className="flex h-full items-center justify-center text-sm text-slate-400">
+                    <div className="flex h-full items-center justify-center text-sm text-slate-400 dark:text-slate-500">
                         Aucun message trouvé.
                     </div>
                 ) : (
                     filteredMails.map(mail => (
                         <div
                             key={mail.id}
-                            className={`flex items-center gap-4 border-b border-slate-100 px-6 py-4 transition hover:bg-slate-50 ${mail.unread ? 'bg-[#FFF9F8]' : 'bg-white'
+                            className={`flex items-center gap-4 border-b border-slate-100 dark:border-slate-800 px-6 py-4 transition hover:bg-slate-50 dark:hover:bg-slate-800/60 ${mail.unread ? 'bg-[#F7F5FF] dark:bg-[#4B34C8]/20' : 'bg-white dark:bg-slate-900'
                                 }`}
                         >
                             <input
                                 type="checkbox"
                                 checked={selectedIds.includes(mail.id)}
                                 onChange={() => toggleSelect(mail.id)}
-                                className="h-4 w-4 accent-[#E45B52]"
+                                className="h-4 w-4 accent-[#4B34C8]"
                             />
 
                             <button
@@ -227,31 +228,31 @@ function Inbox() {
                             <div className="min-w-0 flex-1">
                                 <div className="flex items-center justify-between gap-4">
                                     <p className={`truncate text-sm ${mail.unread
-                                            ? 'font-bold text-slate-800'
-                                            : 'font-medium text-slate-600'
+                                            ? 'font-bold text-slate-800 dark:text-slate-100'
+                                            : 'font-medium text-slate-600 dark:text-slate-300'
                                         }`}>
                                         {mail.sender}
                                     </p>
 
-                                    <span className="shrink-0 text-xs text-slate-400">
+                                    <span className="shrink-0 text-xs text-slate-400 dark:text-slate-500">
                                         {mail.date}
                                     </span>
                                 </div>
 
                                 <p className={`mt-1 truncate text-sm ${mail.unread
-                                        ? 'font-semibold text-slate-700'
-                                        : 'text-slate-600'
+                                        ? 'font-semibold text-slate-700 dark:text-slate-200'
+                                        : 'text-slate-600 dark:text-slate-300'
                                     }`}>
                                     {mail.subject}
                                 </p>
 
-                                <p className="mt-1 truncate text-sm text-slate-400">
+                                <p className="mt-1 truncate text-sm text-slate-400 dark:text-slate-500">
                                     {mail.preview}
                                 </p>
                             </div>
 
                             {mail.unread && (
-                                <span className="h-2 w-2 shrink-0 rounded-full bg-[#E45B52]" />
+                                <span className="h-2 w-2 shrink-0 rounded-full bg-gradient-to-br from-[#4B34C8] to-[#1F7AE0]" />
                             )}
                         </div>
                     ))
