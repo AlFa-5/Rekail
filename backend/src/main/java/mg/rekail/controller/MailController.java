@@ -31,7 +31,6 @@ public class MailController {
     @Consumes(MediaType.APPLICATION_JSON)
     public Response send(MailRequest request) {
 
-        // 1. Vérifier la session utilisateur
         HttpSession session = httpRequest.getSession(false);
 
         if (session == null) {
@@ -42,18 +41,18 @@ public class MailController {
                     .build();
         }
 
-        // 2. Récupérer l'expéditeur depuis la session
         String userEmail = (String) session.getAttribute("userEmail");
+        String password = (String) session.getAttribute("imapPassword");
 
-        if (userEmail == null || userEmail.isBlank()) {
+        if (userEmail == null || userEmail.isBlank()
+                || password == null || password.isBlank()) {
             return Response.status(Response.Status.UNAUTHORIZED)
                     .entity(Json.createObjectBuilder()
-                            .add("error", "Session utilisateur invalide.")
+                            .add("error", "Session invalide. Reconnectez-vous.")
                             .build())
                     .build();
         }
 
-        // 3. Vérifier les données reçues
         if (request == null
                 || request.getRecipient() == null
                 || request.getRecipient().isBlank()
@@ -69,23 +68,12 @@ public class MailController {
                     .build();
         }
 
-        // 4. Première phase de test : seul le compte SMTP configuré
-        // peut envoyer des messages depuis cette fonctionnalité.
-        String smtpSender = System.getenv("SMTP_FROM");
-
-        if (smtpSender == null || !userEmail.equalsIgnoreCase(smtpSender)) {
-            return Response.status(Response.Status.FORBIDDEN)
-                    .entity(Json.createObjectBuilder()
-                            .add("error", "Compte expéditeur non autorisé.")
-                            .build())
-                    .build();
-        }
-
-        // 5. Envoyer le message
         try {
             SmtpService smtpService = new SmtpService();
 
             smtpService.sendMessage(
+                    userEmail,
+                    password,
                     request.getRecipient(),
                     request.getSubject(),
                     request.getContent()
@@ -98,6 +86,7 @@ public class MailController {
             ).build();
 
         } catch (Exception e) {
+            e.printStackTrace();
 
             return Response.status(Response.Status.BAD_GATEWAY)
                     .entity(Json.createObjectBuilder()

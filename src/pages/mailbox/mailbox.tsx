@@ -39,7 +39,7 @@ function Mailbox() {
                                 : 'text-slate-600 hover:bg-white/60 dark:text-slate-300 dark:hover:bg-slate-800/60'
                                 }`}
                         >
-                            <Inboxicon size={21} strokeWidth={1.8}/>
+                            <Inboxicon size={21} strokeWidth={1.8} />
                             <span>Inbox</span>
                         </button>
 
@@ -50,7 +50,7 @@ function Mailbox() {
                                 : 'text-slate-600 hover:bg-white/60 dark:text-slate-300 dark:hover:bg-slate-800/60'
                                 }`}
                         >
-                            <Send size={21} strokeWidth={1.8}/>
+                            <Send size={21} strokeWidth={1.8} />
                             <span>Messages envoyés</span>
                         </button>
 
@@ -61,7 +61,7 @@ function Mailbox() {
                                 : 'text-slate-600 hover:bg-white/60 dark:text-slate-300 dark:hover:bg-slate-800/60'
                                 }`}
                         >
-                            <Clock size={21} strokeWidth={1.8}/>
+                            <Clock size={21} strokeWidth={1.8} />
                             <span>Messages en attente</span>
                         </button>
 
@@ -72,7 +72,7 @@ function Mailbox() {
                                 : 'text-slate-600 hover:bg-white/60 dark:text-slate-300 dark:hover:bg-slate-800/60'
                                 }`}
                         >
-                            <MailOpen size={21} strokeWidth={1.8}/>
+                            <MailOpen size={21} strokeWidth={1.8} />
                             <span>Messages reçu</span>
                         </button>
 
@@ -83,14 +83,14 @@ function Mailbox() {
                                 : 'text-slate-600 hover:bg-white/60 dark:text-slate-300 dark:hover:bg-slate-800/60'
                                 }`}
                         >
-                            <Trash2 size={21} strokeWidth={1.8}/>
+                            <Trash2 size={21} strokeWidth={1.8} />
                             <span>Corbeille</span>
                         </button>
 
                     </nav>
                     {/* DÉCONNEXION EN BAS */}
                     <button className="mt-auto flex items-center gap-3 rounded-xl px-4 py-3 font-medium text-slate-600 dark:text-slate-300 transition hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10 dark:hover:text-red-400">
-                        <LogOut size={21} strokeWidth={1.8}/>
+                        <LogOut size={21} strokeWidth={1.8} />
                         Déconnexion
                     </button>
                 </section>
@@ -99,15 +99,19 @@ function Mailbox() {
                 {/* ZONE DE DISCUSSION */}
                 <section className="flex-1 min-w-0 flex flex-col my-2 mr-2 ml-1 rounded-2xl border border-slate-200/80 bg-white/90 dark:border-slate-700 dark:bg-slate-900/90 shadow-sm overflow-hidden">
 
-                    {selected === 1 ? (
+                    {selected === 1 || selected === 4 ? (
                         <Inbox />
                     ) : selected === 2 ? (
                         <div className="flex h-full items-center justify-center text-slate-400">
                             Messages envoyés
                         </div>
-                    ) : (
+                    ) : selected === 3 ? (
                         <div className="flex h-full items-center justify-center text-slate-400">
                             Messages en attente
+                        </div>
+                    ) : (
+                        <div className="flex h-full items-center justify-center text-slate-400">
+                            Corbeille
                         </div>
                     )}
 

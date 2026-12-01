@@ -14,18 +14,14 @@ import java.util.Properties;
 public class SmtpService {
 
     private final String smtpHost;
-    private final String smtpUsername;
-    private final String smtpPassword;
-    private final String senderEmail;
 
     public SmtpService() {
         this.smtpHost = requiredEnv("SMTP_HOST");
-        this.smtpUsername = requiredEnv("SMTP_USERNAME");
-        this.smtpPassword = requiredEnv("SMTP_PASSWORD");
-        this.senderEmail = requiredEnv("SMTP_FROM");
     }
 
     public void sendMessage(
+            String senderEmail,
+            String senderPassword,
             String recipient,
             String subject,
             String content
@@ -44,21 +40,22 @@ public class SmtpService {
         properties.put("mail.smtp.timeout", "10000");
         properties.put("mail.smtp.writetimeout", "10000");
 
-        Session session = Session.getInstance(
+        Session mailSession = Session.getInstance(
                 properties,
                 new Authenticator() {
                     @Override
                     protected PasswordAuthentication
                     getPasswordAuthentication() {
+
                         return new PasswordAuthentication(
-                                smtpUsername,
-                                smtpPassword
+                                senderEmail,
+                                senderPassword
                         );
                     }
                 }
         );
 
-        Message message = new MimeMessage(session);
+        Message message = new MimeMessage(mailSession);
 
         message.setFrom(new InternetAddress(senderEmail));
 
@@ -74,6 +71,7 @@ public class SmtpService {
     }
 
     private String requiredEnv(String name) {
+
         String value = System.getenv(name);
 
         if (value == null || value.isBlank()) {
