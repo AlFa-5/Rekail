@@ -6,7 +6,7 @@ import {
     MessageCircleOff
 } from 'lucide-react'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { findContact } from '../../data/contacts'
 import Chat from './chat'
 import type { ChatMessage } from './chat'
@@ -29,11 +29,16 @@ type MessageProps = {
 function Message({ onClose, draft }: MessageProps) {
     const [recipient, setRecipient] = useState(draft?.recipient ?? '')
     const [subject, setSubject] = useState(draft?.subject ?? '')
-    const [content, setContent] = useState(() => {
-    if (!draft?.content) return ''
-    // Supprime la ligne "Le ..., ... a écrit :" ainsi que tout le texte cité qui suit
-    return draft.content.replace(/\n*Le\s.+?a écrit\s*:[\s\S]*$/i, '').trim()
-})
+   const [content, setContent] = useState('')
+
+useEffect(() => {
+    if (draft) {
+        setRecipient(draft.recipient)
+        setSubject(draft.subject)
+        setContent('')
+    }
+}, [draft])
+
 
     const [inCall, setInCall] = useState(false)
     const [chatOpen, setChatOpen] = useState(false)
