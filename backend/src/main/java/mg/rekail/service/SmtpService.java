@@ -1,4 +1,3 @@
-
 package mg.rekail.service;
 
 import jakarta.mail.Authenticator;
@@ -64,8 +63,8 @@ public class SmtpService {
                 new InternetAddress(recipient)
         );
 
-        message.setSubject(subject);
-        message.setText(content);
+        ((MimeMessage) message).setSubject(subject, "UTF-8");
+        ((MimeMessage) message).setText(content, "UTF-8");
 
         Transport.send(message);
     }
