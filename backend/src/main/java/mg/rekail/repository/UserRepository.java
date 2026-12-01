@@ -147,6 +147,26 @@ public class UserRepository {
             }
         }
     }
+    // Vérifier si le nom de boîte existe déjà, quel que soit le domaine
+    public boolean existsByMailboxName(String mailboxName) throws SQLException {
+
+        String sql = """
+        SELECT 1
+        FROM virtual_users
+        WHERE mailbox_name = ?
+        LIMIT 1
+        """;
+
+        try (Connection connection = DatabaseConnection.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setString(1, mailboxName);
+
+            try (ResultSet result = statement.executeQuery()) {
+                return result.next();
+            }
+        }
+    }
 
     // Enregistrer un jeton de vérification
     public void saveVerificationToken(

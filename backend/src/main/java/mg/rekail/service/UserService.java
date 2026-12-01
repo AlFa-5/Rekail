@@ -1,3 +1,4 @@
+
 package mg.rekail.service;
 
 import mg.rekail.dto.RegistrationResult;
@@ -64,6 +65,16 @@ public class UserService {
             );
         }
 
+        // Vérifier si le nom de boîte est déjà utilisé
+        String mailboxName = email.substring(0, email.indexOf('@'));
+
+        if (userRepository.existsByMailboxName(mailboxName)) {
+            throw new EmailAlreadyExistsException(
+                    "Ce nom de boîte email est déjà utilisé.",
+                    "MAILBOX_NAME_ALREADY_EXISTS"
+            );
+        }
+
         // 5. Vérifier que le domaine existe et est actif
         String domainName =
                 email.substring(email.lastIndexOf('@') + 1);
@@ -95,9 +106,24 @@ public class UserService {
 
             // Protection contre deux inscriptions simultanées
             if (e.getErrorCode() == 1062) {
-                throw new EmailAlreadyExistsException(
-                        "Cette adresse email est déjà utilisée."
-                );
+
+                String sqlMessage = e.getMessage() != null
+                        ? e.getMessage().toLowerCase(Locale.ROOT)
+                        : "";
+
+                if (sqlMessage.contains("unique_mailbox_name")) {
+                    throw new EmailAlreadyExistsException(
+                            "Ce nom de boîte email est déjà utilisé.",
+                            "MAILBOX_NAME_ALREADY_EXISTS"
+                    );
+                }
+
+                if (sqlMessage.contains("email")) {
+                    throw new EmailAlreadyExistsException(
+                            "Cette adresse email est déjà utilisée.",
+                            "EMAIL_ALREADY_EXISTS"
+                    );
+                }
             }
 
             throw e;
