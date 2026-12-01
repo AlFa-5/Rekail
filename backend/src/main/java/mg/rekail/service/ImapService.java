@@ -4,6 +4,17 @@ import jakarta.json.Json;
 import jakarta.json.JsonArray;
 import jakarta.json.JsonArrayBuilder;
 import jakarta.json.JsonObject;
+import jakarta.mail.*;
+import jakarta.mail.internet.InternetAddress;
+import jakarta.mail.UIDFolder;
+
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Date;
+import jakarta.json.Json;
+import jakarta.json.JsonArray;
+import jakarta.json.JsonArrayBuilder;
+import jakarta.json.JsonObject;
 import jakarta.json.JsonObjectBuilder;
 import jakarta.mail.*;
 import jakarta.mail.internet.InternetAddress;
@@ -12,8 +23,12 @@ import jakarta.mail.search.*;
 import jakarta.mail.UIDFolder;
 
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Objects;
+import java.util.Properties;
 import java.util.Properties;
 
 public class ImapService {
@@ -44,6 +59,10 @@ public class ImapService {
         return store;
     }
 
+    // ==========================================
+    // RÉCUPÉRER LES MESSAGES DE LA BOÎTE INBOX
+    // ==========================================
+
     public JsonArray getInbox(String email, String password)
             throws Exception {
 
@@ -73,19 +92,21 @@ public class ImapService {
                 Address[] addresses = message.getFrom();
 
                 if (addresses != null && addresses.length > 0) {
+
                     Address address = addresses[0];
 
                     if (address instanceof InternetAddress) {
+
                         InternetAddress internetAddress =
                                 (InternetAddress) address;
 
                         senderEmail = internetAddress.getAddress();
-
                         sender = internetAddress.getPersonal();
 
                         if (sender == null || sender.isBlank()) {
                             sender = senderEmail;
                         }
+
                     } else {
                         sender = address.toString();
                         senderEmail = sender;
@@ -131,6 +152,7 @@ public class ImapService {
             return result.build();
 
         } finally {
+
             if (inbox != null && inbox.isOpen()) {
                 inbox.close(false);
             }
@@ -140,6 +162,10 @@ public class ImapService {
             }
         }
     }
+
+    // ==========================================
+    // LIRE UN MESSAGE
+    // ==========================================
 
     public JsonObject getMessage(
             String email,
@@ -212,6 +238,7 @@ public class ImapService {
                     .build();
 
         } finally {
+
             if (inbox != null && inbox.isOpen()) {
                 inbox.close(false);
             }
@@ -222,13 +249,93 @@ public class ImapService {
         }
     }
 
+    // ==========================================
+    // SUPPRIMER DES MESSAGES
+    // ==========================================
+
+    public int deleteMessages(
+            String email,
+            String password,
+            List<Long> uids
+    ) throws Exception {
+
+        if (uids == null || uids.isEmpty()) {
+            return 0;
+        }
+
+        Store store = connect(email, password);
+        Folder inbox = null;
+
+        try {
+            inbox = store.getFolder("INBOX");
+            inbox.open(Folder.READ_WRITE);
+
+            UIDFolder uidFolder = (UIDFolder) inbox;
+
+            LinkedHashSet<Long> uniqueUids =
+                    new LinkedHashSet<>(uids);
+
+            List<Message> messagesToDelete = new ArrayList<>();
+
+            for (Long uid : uniqueUids) {
+
+                if (uid == null || uid <= 0) {
+                    continue;
+                }
+
+                Message message = uidFolder.getMessageByUID(uid);
+
+                if (message != null) {
+                    messagesToDelete.add(message);
+                }
+            }
+
+            if (messagesToDelete.isEmpty()) {
+                return 0;
+            }
+
+            Message[] messages = messagesToDelete.toArray(
+                    new Message[0]
+            );
+
+            inbox.setFlags(
+                    messages,
+                    new Flags(Flags.Flag.DELETED),
+                    true
+            );
+
+            int deletedCount = messages.length;
+
+            inbox.close(true);
+            inbox = null;
+
+            return deletedCount;
+
+        } finally {
+
+            if (inbox != null && inbox.isOpen()) {
+                inbox.close(false);
+            }
+
+            if (store.isConnected()) {
+                store.close();
+            }
+        }
+    }
+
+    // ==========================================
+    // EXTRAIRE LE CONTENU D'UN MESSAGE
+    // ==========================================
+
     private String extractBody(Part part) throws Exception {
 
-        if (Part.ATTACHMENT.equalsIgnoreCase(part.getDisposition())) {
+        if (Part.ATTACHMENT.equalsIgnoreCase(
+                part.getDisposition())) {
             return "";
         }
 
         if (part.isMimeType("text/plain")) {
+
             Object content = part.getContent();
 
             return content instanceof String
@@ -237,6 +344,7 @@ public class ImapService {
         }
 
         if (part.isMimeType("text/html")) {
+
             Object content = part.getContent();
 
             if (content instanceof String) {
@@ -264,7 +372,8 @@ public class ImapService {
                 String text = extractBody(bodyPart);
 
                 if (bodyPart.isMimeType("text/plain")
-                        || bodyPart.isMimeType("multipart/alternative")) {
+                        || bodyPart.isMimeType(
+                        "multipart/alternative")) {
 
                     if (!text.isBlank()) {
                         return text;
@@ -282,10 +391,17 @@ public class ImapService {
         return "";
     }
 
+    // ==========================================
+    // NETTOYER LE HTML
+    // ==========================================
+
     private String stripHtml(String html) {
 
         return html
-                .replaceAll("(?is)<(script|style)[^>]*>.*?</\\1>", " ")
+                .replaceAll(
+                        "(?is)<(script|style)[^>]*>.*?</\\1>",
+                        " "
+                )
                 .replaceAll("<[^>]*>", " ")
                 .replace("&nbsp;", " ")
                 .replace("&amp;", "&")

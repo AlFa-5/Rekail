@@ -19,6 +19,8 @@ import mg.rekail.dto.UserResponse;
 import mg.rekail.entity.VirtualUser;
 import mg.rekail.security.AuthenticationService;
 import mg.rekail.service.UserService;
+import mg.rekail.exception.EmailAlreadyExistsException;
+import mg.rekail.exception.DomainNotFoundException;
 
 import java.util.Optional;
 
@@ -52,6 +54,24 @@ public class AuthController {
 
             return Response.status(Response.Status.CREATED)
                     .entity(response)
+                    .build();
+
+        } catch (EmailAlreadyExistsException e) {
+
+            return Response.status(Response.Status.CONFLICT)
+                    .entity(error(
+                            "EMAIL_ALREADY_EXISTS",
+                            e.getMessage()
+                    ))
+                    .build();
+
+        } catch (DomainNotFoundException e) {
+
+            return Response.status(Response.Status.BAD_REQUEST)
+                    .entity(error(
+                            "DOMAIN_NOT_FOUND",
+                            e.getMessage()
+                    ))
                     .build();
 
         } catch (IllegalArgumentException e) {
@@ -223,6 +243,13 @@ public class AuthController {
     private JsonObject error(String message) {
         return Json.createObjectBuilder()
                 .add("success", false)
+                .add("message", message)
+                .build();
+    }
+    private JsonObject error(String errorCode, String message) {
+        return Json.createObjectBuilder()
+                .add("success", false)
+                .add("errorCode", errorCode)
                 .add("message", message)
                 .build();
     }

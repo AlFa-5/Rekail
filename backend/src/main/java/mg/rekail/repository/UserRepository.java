@@ -3,19 +3,21 @@ package mg.rekail.repository;
 
 import mg.rekail.config.DatabaseConnection;
 import mg.rekail.entity.VirtualUser;
+import java.util.OptionalLong;
 
 import java.sql.*;
 import java.util.Optional;
 
 public class UserRepository {
 
-    public long findDomainIdByName(String domainName) throws SQLException {
+    public OptionalLong findDomainIdByName(String domainName)
+            throws SQLException {
 
         String sql = """
-            SELECT id
-            FROM virtual_domains
-            WHERE name = ? AND active = TRUE
-            """;
+        SELECT id
+        FROM virtual_domains
+        WHERE name = ? AND active = TRUE
+        """;
 
         try (Connection connection = DatabaseConnection.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
@@ -24,12 +26,12 @@ public class UserRepository {
 
             try (ResultSet result = statement.executeQuery()) {
                 if (result.next()) {
-                    return result.getLong("id");
+                    return OptionalLong.of(result.getLong("id"));
                 }
             }
         }
 
-        throw new SQLException("Domaine inexistant ou inactif : " + domainName);
+        return OptionalLong.empty();
     }
 
     public long createUser(

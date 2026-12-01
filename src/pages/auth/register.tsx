@@ -20,8 +20,8 @@ function Register() {
         setError('')
         setSuccess('')
 
-        if (password.length < 12) {
-            setError('Le mot de passe doit contenir au moins 12 caractères.')
+        if (password.length < 6) {
+            setError('Le mot de passe doit contenir au moins 6 caractères.')
             return
         }
 
