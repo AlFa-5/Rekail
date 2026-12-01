@@ -7,7 +7,7 @@ import {
     MessageCircleOff
 } from 'lucide-react'
 
-import { useEffect, useState } from 'react'
+import { useState, useEffect } from 'react'
 import { findContact } from '../../data/contacts'
 import Chat from './chat'
 import type { ChatMessage } from './chat'
@@ -32,7 +32,16 @@ function Message({ onClose, draft }: MessageProps) {
     const [onlineStatus, setOnlineStatus] = useState<boolean | null>(null)
     const [checkingStatus, setCheckingStatus] = useState(false)
     const [subject, setSubject] = useState(draft?.subject ?? '')
-    const [content, setContent] = useState(draft?.content ?? '')
+   const [content, setContent] = useState('')
+
+useEffect(() => {
+    if (draft) {
+        setRecipient(draft.recipient)
+        setSubject(draft.subject)
+        setContent('')
+    }
+}, [draft])
+
 
     const [inCall, setInCall] = useState(false)
     const [chatOpen, setChatOpen] = useState(false)

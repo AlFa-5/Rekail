@@ -232,22 +232,18 @@ function Inbox({ onReply }: InboxProps) {
     )
 
     // Prépare la réponse au message ouvert
-    const handleReply = (mail: MailDetail) => {
-        const subject = /^re\s*:/i.test(mail.subject ?? '')
-            ? mail.subject
-            : `Re: ${mail.subject ?? ''}`
+    // Prépare une réponse sans citation du message original
+const handleReply = (mail: MailDetail) => {
+    const subject = /^re\s*:/i.test(mail.subject ?? '')
+        ? mail.subject
+        : `Re: ${mail.subject ?? ''}`
 
-        const quoted = (mail.body ?? '')
-            .split('\n')
-            .map(line => `> ${line}`)
-            .join('\n')
-
-        onReply({
-            recipient: mail.senderEmail,
-            subject,
-            content: `\n\nLe ${formatDate(mail.date)}, ${mail.sender} a écrit :\n${quoted}`
-        })
-    }
+    onReply({
+        recipient: mail.senderEmail,
+        subject,
+        content: ''
+    })
+}
     const allSelected =
         filteredMails.length > 0 &&
         filteredMails.every(mail => selectedUids.includes(mail.uid))

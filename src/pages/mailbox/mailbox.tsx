@@ -1,3 +1,5 @@
+import Sent from './sent'
+
 import {
     ContactRound,
     Settings,
@@ -196,9 +198,7 @@ function Mailbox() {
                     {selected === 1 || selected === 4 ? (
                         <Inbox onReply={openCompose} />
                     ) : selected === 2 ? (
-                        <div className="flex h-full items-center justify-center text-slate-400">
-                            Messages envoyés
-                        </div>
+                        <Sent />
                     ) : selected === 3 ? (
                         <div className="flex h-full items-center justify-center text-slate-400">
                             Messages en attente

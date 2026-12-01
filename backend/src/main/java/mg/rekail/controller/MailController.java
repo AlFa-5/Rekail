@@ -79,9 +79,10 @@ public class MailController {
                     .build();
         }
 
-        try {
+         try {
             SmtpService smtpService = new SmtpService();
 
+            // 1. Envoyer le message par SMTP
             smtpService.sendMessage(
                     userEmail,
                     password,
@@ -90,9 +91,34 @@ public class MailController {
                     request.getContent()
             );
 
+            // 2. Enregistrer une copie dans IMAP Sent
+            boolean savedToSent = true;
+
+            try {
+                ImapService imapService = new ImapService();
+
+                imapService.saveSentMessage(
+                        userEmail,
+                        password,
+                        request.getRecipient(),
+                        request.getSubject(),
+                        request.getContent()
+                );
+
+            } catch (Exception imapError) {
+                savedToSent = false;
+                imapError.printStackTrace();
+            }
+
+            // 3. Répondre au frontend
+            String message = savedToSent
+                    ? "Email envoyé et enregistré dans Messages envoyés."
+                    : "Email envoyé, mais impossible de l'enregistrer dans Messages envoyés.";
+
             return Response.ok(
                     Json.createObjectBuilder()
-                            .add("message", "Email envoyé avec succès.")
+                            .add("message", message)
+                            .add("savedToSent", savedToSent)
                             .build()
             ).build();
 
@@ -153,7 +179,52 @@ public class MailController {
                     .build();
         }
     }
+            // ==========================================
+    // RÉCUPÉRER LES MESSAGES ENVOYÉS
+    // ==========================================
 
+    @GET
+    @Path("/sent")
+    public Response sent() {
+
+        HttpSession session = httpRequest.getSession(false);
+
+        if (session == null) {
+            return Response.status(Response.Status.UNAUTHORIZED)
+                    .entity(Json.createObjectBuilder()
+                            .add("error", "Vous devez être connecté.")
+                            .build())
+                    .build();
+        }
+
+        String email = (String) session.getAttribute("userEmail");
+        String password = (String) session.getAttribute("imapPassword");
+
+        if (email == null || password == null) {
+            return Response.status(Response.Status.UNAUTHORIZED)
+                    .entity(Json.createObjectBuilder()
+                            .add("error", "Session IMAP invalide. Reconnectez-vous.")
+                            .build())
+                    .build();
+        }
+
+        try {
+            ImapService imapService = new ImapService();
+
+            return Response.ok(
+                    imapService.getSent(email, password)
+            ).build();
+
+        } catch (Exception e) {
+            e.printStackTrace();
+
+            return Response.status(Response.Status.BAD_GATEWAY)
+                    .entity(Json.createObjectBuilder()
+                            .add("error", "Impossible de récupérer les messages envoyés.")
+                            .build())
+                    .build();
+        }
+    }
     // ==========================================
     // LIRE UN MESSAGE
     // ==========================================
