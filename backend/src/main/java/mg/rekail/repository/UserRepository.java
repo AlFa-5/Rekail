@@ -3,19 +3,21 @@ package mg.rekail.repository;
 
 import mg.rekail.config.DatabaseConnection;
 import mg.rekail.entity.VirtualUser;
+import java.util.OptionalLong;
 
 import java.sql.*;
 import java.util.Optional;
 
 public class UserRepository {
 
-    public long findDomainIdByName(String domainName) throws SQLException {
+    public OptionalLong findDomainIdByName(String domainName)
+            throws SQLException {
 
         String sql = """
-            SELECT id
-            FROM virtual_domains
-            WHERE name = ? AND active = TRUE
-            """;
+        SELECT id
+        FROM virtual_domains
+        WHERE name = ? AND active = TRUE
+        """;
 
         try (Connection connection = DatabaseConnection.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
@@ -24,14 +26,31 @@ public class UserRepository {
 
             try (ResultSet result = statement.executeQuery()) {
                 if (result.next()) {
-                    return result.getLong("id");
+                    return OptionalLong.of(result.getLong("id"));
                 }
             }
         }
 
-        throw new SQLException("Domaine inexistant ou inactif : " + domainName);
+        return OptionalLong.empty();
     }
+    // Mettre à jour le statut de connexion
+    public void updateStatus(long userId, String status) throws SQLException {
 
+        String sql = """
+        UPDATE virtual_users
+        SET status = ?
+        WHERE id = ?
+        """;
+
+        try (Connection connection = DatabaseConnection.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setString(1, status);
+            statement.setLong(2, userId);
+
+            statement.executeUpdate();
+        }
+    }
     public long createUser(
             long domainId,
             String email,
@@ -276,5 +295,31 @@ public class UserRepository {
                 connection.setAutoCommit(true);
             }
         }
+    }
+    // Récupérer le statut d'un utilisateur par son email
+    public Optional<String> findStatusByEmail(String email)
+            throws SQLException {
+
+        String sql = """
+        SELECT status
+        FROM virtual_users
+        WHERE LOWER(email) = LOWER(?)
+          AND active = TRUE
+        """;
+
+        try (Connection connection = DatabaseConnection.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setString(1, email.trim());
+
+            try (ResultSet result = statement.executeQuery()) {
+
+                if (result.next()) {
+                    return Optional.of(result.getString("status"));
+                }
+            }
+        }
+
+        return Optional.empty();
     }
 }

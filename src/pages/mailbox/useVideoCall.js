@@ -20,7 +20,7 @@ export function useVideoCall(myId) {
     const [peerId, setPeerId] = useState(null)
     const [localStream, setLocalStream] = useState(null)
     const [remoteStream, setRemoteStream] = useState(null)
-    const [error, setError] = useState(null)
+    const [error, setError] = useState(/** @type {string | null} */ (null))
 
     const setStatus = useCallback((value) => {
         statusRef.current = value
