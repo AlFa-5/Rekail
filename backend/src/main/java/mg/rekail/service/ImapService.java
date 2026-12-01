@@ -4,23 +4,14 @@ import jakarta.json.Json;
 import jakarta.json.JsonArray;
 import jakarta.json.JsonArrayBuilder;
 import jakarta.json.JsonObject;
-import jakarta.mail.*;
-import jakarta.mail.internet.InternetAddress;
-import jakarta.mail.UIDFolder;
-
-import java.text.SimpleDateFormat;
-import java.util.ArrayList;
-import java.util.Date;
-import jakarta.json.Json;
-import jakarta.json.JsonArray;
-import jakarta.json.JsonArrayBuilder;
-import jakarta.json.JsonObject;
 import jakarta.json.JsonObjectBuilder;
+
 import jakarta.mail.*;
+import jakarta.mail.UIDFolder;
 import jakarta.mail.internet.InternetAddress;
+import jakarta.mail.internet.MimeMessage;
 import jakarta.mail.internet.MimeUtility;
 import jakarta.mail.search.*;
-import jakarta.mail.UIDFolder;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -29,10 +20,9 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Properties;
-import java.util.Properties;
+
 
 public class ImapService {
-
     private static final String IMAP_HOST = "mail.alex.mg";
     private static final int IMAP_PORT = 993;
     private static final int MAX_MESSAGES = 50;
@@ -324,10 +314,159 @@ public class ImapService {
     }
 
     // ==========================================
-    // EXTRAIRE LE CONTENU D'UN MESSAGE
-    // ==========================================
+// ENREGISTRER UN MESSAGE DANS SENT
+// ==========================================
 
-    private String extractBody(Part part) throws Exception {
+public void saveSentMessage(
+        String email,
+        String password,
+        String recipient,
+        String subject,
+        String content
+) throws Exception {
+
+    Store store = connect(email, password);
+    Folder sentFolder = null;
+
+    try {
+        // Récupérer le dossier Sent de l'utilisateur
+        sentFolder = store.getFolder("Sent");
+
+        // Créer le dossier s'il n'existe pas
+        if (!sentFolder.exists()) {
+            boolean created = sentFolder.create(Folder.HOLDS_MESSAGES);
+
+            if (!created && !sentFolder.exists()) {
+                throw new MessagingException(
+                        "Impossible de créer le dossier Sent."
+                );
+            }
+        }
+
+        // Ouvrir le dossier en lecture et écriture
+        sentFolder.open(Folder.READ_WRITE);
+
+        // Construire une copie du message
+        Session session = Session.getInstance(new Properties());
+        MimeMessage sentMessage = new MimeMessage(session);
+
+        sentMessage.setFrom(new InternetAddress(email));
+
+        sentMessage.setRecipient(
+                Message.RecipientType.TO,
+                new InternetAddress(recipient)
+        );
+
+        sentMessage.setSubject(subject, "UTF-8");
+        sentMessage.setText(content, "UTF-8");
+        sentMessage.setSentDate(new Date());
+
+        // Enregistrer le message comme déjà lu
+        sentMessage.setFlag(Flags.Flag.SEEN, true);
+
+        sentMessage.saveChanges();
+
+        // Ajouter la copie au dossier IMAP Sent
+        sentFolder.appendMessages(new Message[]{sentMessage});
+
+    } finally {
+
+        if (sentFolder != null && sentFolder.isOpen()) {
+            sentFolder.close(false);
+        }
+
+        if (store.isConnected()) {
+            store.close();
+        }
+    }
+}
+    public JsonArray getSent(String email, String password) throws Exception {
+
+    Store store = connect(email, password);
+    Folder sentFolder = null;
+
+    try {
+        sentFolder = store.getFolder("Sent");
+
+        JsonArrayBuilder result = Json.createArrayBuilder();
+
+        if (!sentFolder.exists()) {
+            return result.build();
+        }
+
+        sentFolder.open(Folder.READ_ONLY);
+
+        UIDFolder uidFolder = (UIDFolder) sentFolder;
+        Message[] messages = sentFolder.getMessages();
+
+        int start = Math.max(0, messages.length - MAX_MESSAGES);
+
+        for (int i = messages.length - 1; i >= start; i--) {
+
+            Message message = messages[i];
+            long uid = uidFolder.getUID(message);
+
+            String recipient = "";
+            Address[] recipients =
+                    message.getRecipients(Message.RecipientType.TO);
+
+            if (recipients != null && recipients.length > 0) {
+                if (recipients[0] instanceof InternetAddress address) {
+                    recipient = Objects.toString(address.getAddress(), "");
+                } else {
+                    recipient = recipients[0].toString();
+                }
+            }
+
+            String subject = message.getSubject();
+
+            if (subject == null) {
+                subject = "(Sans objet)";
+            }
+
+            Date date = message.getSentDate();
+
+            if (date == null) {
+                date = message.getReceivedDate();
+            }
+
+            String formattedDate = date == null
+                    ? ""
+                    : new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX")
+                            .format(date);
+
+            String preview = extractBody(message);
+
+            if (preview.length() > 150) {
+                preview = preview.substring(0, 150) + "...";
+            }
+
+            result.add(Json.createObjectBuilder()
+                    .add("uid", uid)
+                    .add("sender", recipient)
+                    .add("senderEmail", recipient)
+                    .add("subject", subject)
+                    .add("preview", preview)
+                    .add("date", formattedDate)
+                    .add("unread", false));
+        }
+
+        return result.build();
+
+    } finally {
+
+        if (sentFolder != null && sentFolder.isOpen()) {
+            sentFolder.close(false);
+        }
+
+        if (store.isConnected()) {
+            store.close();
+        }
+    }
+}
+
+
+private String extractBody(Part part) throws Exception {
 
         if (Part.ATTACHMENT.equalsIgnoreCase(
                 part.getDisposition())) {

@@ -1,3 +1,4 @@
+import Sent from './sent'
 import { ContactRound, Settings, Clock, LogOut, Inbox as Inboxicon, Send, MailOpen, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -133,9 +134,7 @@ function Mailbox() {
                     {selected === 1 || selected === 4 ? (
                         <Inbox onReply={openCompose} />
                     ) : selected === 2 ? (
-                        <div className="flex h-full items-center justify-center text-slate-400">
-                            Messages envoyés
-                        </div>
+                        <Sent />
                     ) : selected === 3 ? (
                         <div className="flex h-full items-center justify-center text-slate-400">
                             Messages en attente
