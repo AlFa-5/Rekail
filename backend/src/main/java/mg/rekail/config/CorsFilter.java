@@ -21,7 +21,7 @@ public class CorsFilter implements ContainerResponseFilter {
         );
         response.getHeaders().putSingle(
                 "Access-Control-Allow-Origin",
-                "http://localhost:5173"
+                "http://192.168.88.19:5173"
         );
 
         response.getHeaders().putSingle(

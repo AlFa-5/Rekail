@@ -1,8 +1,19 @@
-import { Video, VideoOff, PhoneOff, MessageCircle, MessageCircleOff } from 'lucide-react'
+
+import {
+    Video,
+    VideoOff,
+    PhoneOff,
+    MessageCircle,
+    MessageCircleOff
+} from 'lucide-react'
+
 import { useState } from 'react'
 import { findContact } from '../../data/contacts'
 import Chat from './chat'
 import type { ChatMessage } from './chat'
+
+// Adresse du backend Rekail
+const API_URL = 'http://192.168.88.19:8080/rekail_back/api'
 
 type MessageProps = {
     onClose: () => void
@@ -12,12 +23,18 @@ function Message({ onClose }: MessageProps) {
     const [recipient, setRecipient] = useState('')
     const [subject, setSubject] = useState('')
     const [content, setContent] = useState('')
+
     const [inCall, setInCall] = useState(false)
     const [chatOpen, setChatOpen] = useState(false)
     const [chats, setChats] = useState<Record<string, ChatMessage[]>>({})
 
+    // États de l'envoi d'e-mail
+    const [sending, setSending] = useState(false)
+    const [sendStatus, setSendStatus] = useState('')
+
     const contact = findContact(recipient)
     const canCall = contact?.online === true
+
     // Le chat n'est possible que si la personne est en ligne
     const showChat = chatOpen && canCall && !!contact
 
@@ -29,15 +46,27 @@ function Message({ onClose }: MessageProps) {
                 ? `Discuter avec ${contact.name}`
                 : `${contact.name} n'est pas en ligne : envoyez-lui un e-mail`
 
+    // Envoyer un message dans le chat local
     const sendChat = (text: string) => {
         if (!contact) return
+
         const msg: ChatMessage = {
             id: Date.now(),
             mine: true,
             text,
-            time: new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
+            time: new Date().toLocaleTimeString('fr-FR', {
+                hour: '2-digit',
+                minute: '2-digit'
+            }),
         }
-        setChats(prev => ({ ...prev, [contact.email]: [...(prev[contact.email] ?? []), msg] }))
+
+        setChats(prev => ({
+            ...prev,
+            [contact.email]: [
+                ...(prev[contact.email] ?? []),
+                msg
+            ]
+        }))
     }
 
     const callTitle = !recipient
@@ -48,11 +77,55 @@ function Message({ onClose }: MessageProps) {
                 ? `Appel vidéo avec ${contact.name}`
                 : `${contact.name} n'est pas en ligne : appel impossible`
 
-    const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    // Envoi réel de l'e-mail via le backend
+    const handleSubmit = async (
+        event: React.FormEvent<HTMLFormElement>
+    ) => {
         event.preventDefault()
 
-        console.log({ recipient, subject, content })
-        alert('Message prêt à être envoyé.')
+        if (sending) return
+
+        setSending(true)
+        setSendStatus('')
+
+        try {
+            const response = await fetch(`${API_URL}/mail/send`, {
+                method: 'POST',
+                credentials: 'include',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    recipient,
+                    subject,
+                    content,
+                }),
+            })
+
+            const data = await response.json().catch(() => ({}))
+
+            if (!response.ok) {
+                throw new Error(
+                    data.error || "Échec de l'envoi du message."
+                )
+            }
+
+            setSendStatus('Message envoyé avec succès.')
+
+            // Réinitialiser le formulaire après succès
+            setRecipient('')
+            setSubject('')
+            setContent('')
+
+        } catch (error) {
+            setSendStatus(
+                error instanceof Error
+                    ? error.message
+                    : 'Une erreur est survenue.'
+            )
+        } finally {
+            setSending(false)
+        }
     }
 
     return (
@@ -60,55 +133,71 @@ function Message({ onClose }: MessageProps) {
 
             {/* EN-TÊTE */}
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 px-6 py-4">
+
                 <h2 className="text-base font-semibold text-slate-700 dark:text-slate-100">
-                    {showChat ? `Chat avec ${contact?.name}` : 'Nouveau message'}
+                    {showChat
+                        ? `Chat avec ${contact?.name}`
+                        : 'Nouveau message'}
                 </h2>
 
                 <div className="flex items-center gap-1">
-                <button
-                    type="button"
-                    onClick={() => canCall && setChatOpen(open => !open)}
-                    disabled={!canCall}
-                    title={chatTitle}
-                    aria-label={chatTitle}
-                    className={`rounded-lg px-3 py-2 transition ${canCall
-                        ? `${showChat ? 'text-[#4B34C8] dark:text-[#A99BFF]' : 'text-slate-500 dark:text-slate-300'} hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-[#4B34C8] dark:hover:text-[#A99BFF]`
-                        : 'cursor-not-allowed text-slate-300 dark:text-slate-600'
-                        }`}
-                >
-                    {canCall ? <MessageCircle size={19} /> : <MessageCircleOff size={19} />}
-                </button>
 
-                <button
-                    type="button"
-                    onClick={() => canCall && setInCall(true)}
-                    disabled={!canCall}
-                    title={callTitle}
-                    aria-label={callTitle}
-                    className={`rounded-lg px-3 py-2 transition ${canCall
-                        ? 'text-slate-500 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-[#4B34C8] dark:hover:text-[#A99BFF]'
-                        : 'cursor-not-allowed text-slate-300 dark:text-slate-600'
+                    <button
+                        type="button"
+                        onClick={() => canCall && setChatOpen(open => !open)}
+                        disabled={!canCall}
+                        title={chatTitle}
+                        aria-label={chatTitle}
+                        className={`rounded-lg px-3 py-2 transition ${
+                            canCall
+                                ? `${showChat
+                                    ? 'text-[#4B34C8] dark:text-[#A99BFF]'
+                                    : 'text-slate-500 dark:text-slate-300'
+                                } hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-[#4B34C8] dark:hover:text-[#A99BFF]`
+                                : 'cursor-not-allowed text-slate-300 dark:text-slate-600'
                         }`}
-                >
-                    {canCall ? <Video size={19} /> : <VideoOff size={19} />}
-                </button>
+                    >
+                        {canCall
+                            ? <MessageCircle size={19} />
+                            : <MessageCircleOff size={19} />}
+                    </button>
 
-                <button
-                    type="button"
-                    onClick={onClose}
-                    className="rounded-lg px-3 py-2 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
-                >
-                    ✕
-                </button>
+                    <button
+                        type="button"
+                        onClick={() => canCall && setInCall(true)}
+                        disabled={!canCall}
+                        title={callTitle}
+                        aria-label={callTitle}
+                        className={`rounded-lg px-3 py-2 transition ${
+                            canCall
+                                ? 'text-slate-500 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-[#4B34C8] dark:hover:text-[#A99BFF]'
+                                : 'cursor-not-allowed text-slate-300 dark:text-slate-600'
+                        }`}
+                    >
+                        {canCall
+                            ? <Video size={19} />
+                            : <VideoOff size={19} />}
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={onClose}
+                        className="rounded-lg px-3 py-2 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                    >
+                        ✕
+                    </button>
+
                 </div>
             </div>
 
             {/* APPEL EN COURS */}
             {inCall && contact && (
                 <div className="flex items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 bg-emerald-50 dark:bg-emerald-500/10 px-6 py-3">
+
                     <span className="text-sm text-emerald-700 dark:text-emerald-400">
                         Appel vidéo en cours avec {contact.name}…
                     </span>
+
                     <button
                         type="button"
                         onClick={() => setInCall(false)}
@@ -117,9 +206,11 @@ function Message({ onClose }: MessageProps) {
                         <PhoneOff size={14} />
                         Raccrocher
                     </button>
+
                 </div>
             )}
 
+            {/* CHAT */}
             {showChat && contact && (
                 <Chat
                     contact={contact}
@@ -129,10 +220,17 @@ function Message({ onClose }: MessageProps) {
                 />
             )}
 
-            <form onSubmit={handleSubmit} className={`flex flex-1 flex-col min-h-0 ${showChat ? 'hidden' : ''}`}>
+            {/* FORMULAIRE EMAIL */}
+            <form
+                onSubmit={handleSubmit}
+                className={`flex flex-1 flex-col min-h-0 ${
+                    showChat ? 'hidden' : ''
+                }`}
+            >
 
                 {/* DESTINATAIRE */}
                 <div className="flex items-center gap-4 border-b border-slate-100 dark:border-slate-800 px-6 py-4">
+
                     <label className="w-12 text-sm text-slate-500 dark:text-slate-400">
                         À
                     </label>
@@ -151,15 +249,28 @@ function Message({ onClose }: MessageProps) {
                     />
 
                     {contact && (
-                        <span className={`flex shrink-0 items-center gap-1.5 text-xs ${contact.online ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400 dark:text-slate-500'}`}>
-                            <span className={`h-2 w-2 rounded-full ${contact.online ? 'bg-emerald-500' : 'bg-slate-400 dark:bg-slate-600'}`} />
+                        <span className={`flex shrink-0 items-center gap-1.5 text-xs ${
+                            contact.online
+                                ? 'text-emerald-600 dark:text-emerald-400'
+                                : 'text-slate-400 dark:text-slate-500'
+                        }`}>
+
+                            <span className={`h-2 w-2 rounded-full ${
+                                contact.online
+                                    ? 'bg-emerald-500'
+                                    : 'bg-slate-400 dark:bg-slate-600'
+                            }`} />
+
                             {contact.online ? 'En ligne' : 'Hors ligne'}
+
                         </span>
                     )}
+
                 </div>
 
                 {/* OBJET */}
                 <div className="flex items-center gap-4 border-b border-slate-100 dark:border-slate-800 px-6 py-4">
+
                     <label className="w-12 text-sm text-slate-500 dark:text-slate-400">
                         Objet
                     </label>
@@ -172,6 +283,7 @@ function Message({ onClose }: MessageProps) {
                         placeholder="Objet du message"
                         className="flex-1 bg-transparent text-sm text-slate-700 dark:text-slate-100 outline-none placeholder:text-slate-400"
                     />
+
                 </div>
 
                 {/* CONTENU */}
@@ -184,17 +296,36 @@ function Message({ onClose }: MessageProps) {
                 />
 
                 {/* PIED DE PAGE */}
-                <div className="flex items-center justify-end border-t border-slate-100 dark:border-slate-800 px-6 py-4">
+                <div className="flex items-center justify-between gap-3 border-t border-slate-100 dark:border-slate-800 px-6 py-4">
+
+                    {/* RÉSULTAT DE L'ENVOI */}
+                    {sendStatus && (
+                        <p
+                            role="status"
+                            className={`mr-auto text-xs ${
+                                sendStatus === 'Message envoyé avec succès.'
+                                    ? 'text-emerald-600 dark:text-emerald-400'
+                                    : 'text-red-500'
+                            }`}
+                        >
+                            {sendStatus}
+                        </p>
+                    )}
+
+                    {/* BOUTON ENVOYER */}
                     <button
                         type="submit"
-                        className="flex items-center gap-2 rounded-lg bg-gradient-to-br from-[#4B34C8] to-[#1F7AE0] px-5 py-2.5 text-sm font-medium text-white transition hover:brightness-110"
+                        disabled={sending}
+                        className="flex items-center gap-2 rounded-lg bg-gradient-to-br from-[#4B34C8] to-[#1F7AE0] px-5 py-2.5 text-sm font-medium text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60"
                     >
-                        Envoyer
+                        {sending ? 'Envoi...' : 'Envoyer'}
                         <span>➤</span>
                     </button>
+
                 </div>
 
             </form>
+
         </div>
     )
 }

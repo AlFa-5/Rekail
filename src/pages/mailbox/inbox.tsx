@@ -1,126 +1,184 @@
-import { RefreshCw } from 'lucide-react'
-import { useState } from 'react'
+
+import { RefreshCw, ArrowLeft, MailOpen, Search } from 'lucide-react'
+import { useEffect, useState } from 'react'
+
+const API_URL = 'http://192.168.88.19:8080/rekail_back/api'
 
 type Mail = {
-    id: number
+    uid: number
     sender: string
-    email: string
+    senderEmail: string
     subject: string
     preview: string
     date: string
     unread: boolean
-    starred: boolean
 }
 
-const initialMails: Mail[] = [
-    {
-        id: 1,
-        sender: 'Administration',
-        email: 'admin@ecole.mg',
-        subject: 'Informations concernant les examens',
-        preview: 'Nous vous informons que les examens du semestre...',
-        date: '10:30',
-        unread: true,
-        starred: true
-    },
-    {
-        id: 2,
-        sender: 'Jean Rakoto',
-        email: 'jean@ecole.mg',
-        subject: 'Travail de groupe',
-        preview: 'Bonjour, voici les informations concernant notre projet...',
-        date: 'Hier',
-        unread: true,
-        starred: false
-    },
-    {
-        id: 3,
-        sender: 'Service informatique',
-        email: 'informatique@ecole.mg',
-        subject: 'Maintenance du réseau',
-        preview: 'Une maintenance du réseau informatique est prévue...',
-        date: 'Hier',
-        unread: false,
-        starred: false
-    },
-    {
-        id: 4,
-        sender: 'Marie',
-        email: 'marie@ecole.mg',
-        subject: 'Documents du cours',
-        preview: 'Je vous envoie les documents du dernier cours...',
-        date: '24 nov.',
-        unread: false,
-        starred: true
-    }
-]
+type MailDetail = {
+    uid: number
+    sender: string
+    subject: string
+    date: string
+    body: string
+    unread: boolean
+}
+
+function formatDate(date: string) {
+    if (!date) return ''
+
+    const parsedDate = new Date(date)
+
+    if (Number.isNaN(parsedDate.getTime())) return date
+
+    return new Intl.DateTimeFormat('fr-FR', {
+        day: '2-digit',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit'
+    }).format(parsedDate)
+}
 
 function Inbox() {
-    const [mails, setMails] = useState(initialMails)
+    const [mails, setMails] = useState<Mail[]>([])
     const [search, setSearch] = useState('')
-    const [selectedIds, setSelectedIds] = useState<number[]>([])
+    const [loading, setLoading] = useState(true)
+    const [error, setError] = useState('')
+    const [selectedMail, setSelectedMail] = useState<MailDetail | null>(null)
+    const [loadingDetail, setLoadingDetail] = useState(false)
+
+    const loadInbox = async () => {
+        setLoading(true)
+        setError('')
+
+        try {
+            const response = await fetch(`${API_URL}/mail/inbox`, {
+                method: 'GET',
+                credentials: 'include',
+                cache: 'no-store'
+            })
+
+            if (response.status === 401) {
+                throw new Error('Session expirée. Veuillez vous reconnecter.')
+            }
+
+            if (!response.ok) {
+                throw new Error('Impossible de récupérer les messages.')
+            }
+
+            const data: Mail[] = await response.json()
+            setMails(data)
+
+        } catch (err) {
+            setError(
+                err instanceof Error
+                    ? err.message
+                    : 'Une erreur est survenue.'
+            )
+        } finally {
+            setLoading(false)
+        }
+    }
+
+    useEffect(() => {
+        loadInbox()
+    }, [])
+
+    const openMessage = async (uid: number) => {
+        setLoadingDetail(true)
+        setError('')
+
+        try {
+            const response = await fetch(
+                `${API_URL}/mail/inbox/${uid}`,
+                {
+                    method: 'GET',
+                    credentials: 'include',
+                    cache: 'no-store'
+                }
+            )
+
+            if (response.status === 401) {
+                throw new Error('Session expirée. Veuillez vous reconnecter.')
+            }
+
+            if (response.status === 404) {
+                throw new Error('Ce message est introuvable.')
+            }
+
+            if (!response.ok) {
+                throw new Error('Impossible de lire ce message.')
+            }
+
+            const data: MailDetail = await response.json()
+            setSelectedMail(data)
+
+        } catch (err) {
+            setError(
+                err instanceof Error
+                    ? err.message
+                    : 'Impossible de lire ce message.'
+            )
+        } finally {
+            setLoadingDetail(false)
+        }
+    }
 
     const filteredMails = mails.filter(mail =>
-        `${mail.sender} ${mail.subject} ${mail.preview}`
+        `${mail.sender} ${mail.senderEmail} ${mail.subject} ${mail.preview}`
             .toLowerCase()
             .includes(search.toLowerCase())
     )
 
-    const toggleSelect = (id: number) => {
-        setSelectedIds(previous =>
-            previous.includes(id)
-                ? previous.filter(item => item !== id)
-                : [...previous, id]
+    if (selectedMail) {
+        return (
+            <div className="flex h-full min-h-0 flex-col bg-white dark:bg-slate-900">
+
+                <div className="flex items-center gap-4 border-b border-slate-100 dark:border-slate-800 px-6 py-5">
+
+                    <button
+                        onClick={() => setSelectedMail(null)}
+                        className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                        title="Retour à la boîte de réception"
+                    >
+                        <ArrowLeft size={19} />
+                    </button>
+
+                    <div className="min-w-0 flex-1">
+                        <h2 className="truncate text-lg font-semibold text-slate-800 dark:text-slate-100">
+                            {selectedMail.subject}
+                        </h2>
+                        <p className="mt-1 text-sm text-slate-400">
+                            {formatDate(selectedMail.date)}
+                        </p>
+                    </div>
+
+                </div>
+
+                <div className="border-b border-slate-100 dark:border-slate-800 px-6 py-5">
+                    <div className="flex items-center gap-3">
+                        <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#F0EDFF] text-[#4B34C8]">
+                            <MailOpen size={19} />
+                        </div>
+
+                        <div className="min-w-0">
+                            <p className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">
+                                {selectedMail.sender}
+                            </p>
+                            <p className="text-xs text-slate-400">
+                                Expéditeur
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <div className="flex-1 overflow-y-auto px-6 py-6">
+                    <div className="whitespace-pre-wrap break-words text-sm leading-7 text-slate-700 dark:text-slate-300">
+                        {selectedMail.body || 'Ce message ne contient pas de texte.'}
+                    </div>
+                </div>
+
+            </div>
         )
-    }
-
-    const toggleAll = () => {
-        if (selectedIds.length === filteredMails.length) {
-            setSelectedIds([])
-        } else {
-            setSelectedIds(filteredMails.map(mail => mail.id))
-        }
-    }
-
-    const deleteSelected = () => {
-        setMails(previous =>
-            previous.filter(mail => !selectedIds.includes(mail.id))
-        )
-        setSelectedIds([])
-    }
-
-    const archiveSelected = () => {
-        setMails(previous =>
-            previous.filter(mail => !selectedIds.includes(mail.id))
-        )
-        setSelectedIds([])
-    }
-
-    const markUnread = () => {
-        setMails(previous =>
-            previous.map(mail =>
-                selectedIds.includes(mail.id)
-                    ? { ...mail, unread: true }
-                    : mail
-            )
-        )
-        setSelectedIds([])
-    }
-
-    const toggleStar = (id: number) => {
-        setMails(previous =>
-            previous.map(mail =>
-                mail.id === id
-                    ? { ...mail, starred: !mail.starred }
-                    : mail
-            )
-        )
-    }
-
-    const refresh = () => {
-        setMails([...initialMails])
-        setSelectedIds([])
-        setSearch('')
     }
 
     return (
@@ -129,135 +187,129 @@ function Inbox() {
             {/* EN-TÊTE */}
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 px-6 py-5">
 
-                {/* TITRE */}
                 <div>
                     <h2 className="text-lg font-semibold text-slate-800 dark:text-slate-100">
                         Boîte de réception
                     </h2>
+
                     <p className="mt-1 text-sm text-slate-400 dark:text-slate-500">
                         {mails.length} messages
+                        {' · '}
+                        {mails.filter(mail => mail.unread).length} non lus
                     </p>
                 </div>
-                {/*ACTUALISER*/}
-                <div className="flex items-center gap-2">
 
-                    <button
-                        onClick={refresh}
-                        title="Actualiser"
-                        aria-label="Actualiser"
-                        className="flex h-10 items-center gap-2 rounded-lg px-3 text-sm text-slate-500 dark:text-slate-300 transition hover:text-[#4B34C8] dark:hover:text-[#A99BFF]"
-                    >
-                        <RefreshCw size={17} />
-                    </button>
+                <button
+                    onClick={loadInbox}
+                    disabled={loading}
+                    title="Actualiser"
+                    aria-label="Actualiser"
+                    className="flex h-10 items-center gap-2 rounded-lg px-3 text-sm text-slate-500 transition hover:text-[#4B34C8] disabled:opacity-50"
+                >
+                    <RefreshCw
+                        size={17}
+                        className={loading ? 'animate-spin' : ''}
+                    />
+                </button>
 
-                </div>
             </div>
 
-            {/* BARRE D'ACTIONS */}
-            <div className="flex items-center gap-3 border-y border-slate-100 dark:border-slate-800 px-6 py-3">
-                <input
-                    type="checkbox"
-                    checked={
-                        filteredMails.length > 0 &&
-                        selectedIds.length === filteredMails.length
-                    }
-                    onChange={toggleAll}
-                    className="h-4 w-4 accent-[#4B34C8]"
-                    title="Tout sélectionner"
-                />
+            {/* RECHERCHE */}
+            <div className="border-b border-slate-100 dark:border-slate-800 px-6 py-3">
+                <div className="flex items-center gap-3 rounded-lg bg-slate-50 px-4 py-2.5 dark:bg-slate-800">
+                    <Search size={17} className="text-slate-400" />
 
-                {selectedIds.length > 0 ? (
-                    <>
-                        <button
-                            onClick={archiveSelected}
-                            className="rounded-lg px-3 py-2 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
-                        >
-                            Archiver
-                        </button>
-
-                        <button
-                            onClick={markUnread}
-                            className="rounded-lg px-3 py-2 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
-                        >
-                            Non lu
-                        </button>
-
-                        <button
-                            onClick={deleteSelected}
-                            className="rounded-lg px-3 py-2 text-sm text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10"
-                        >
-                            Supprimer
-                        </button>
-                    </>
-                ) : (
-                    <span className="text-sm text-slate-400 dark:text-slate-500">
-                        Sélectionnez un message pour afficher les actions
-                    </span>
-                )}
+                    <input
+                        type="text"
+                        value={search}
+                        onChange={e => setSearch(e.target.value)}
+                        placeholder="Rechercher un message..."
+                        className="w-full bg-transparent text-sm text-slate-700 outline-none placeholder:text-slate-400 dark:text-slate-200"
+                    />
+                </div>
             </div>
 
             {/* LISTE DES MESSAGES */}
             <div className="flex-1 overflow-y-auto">
 
-                {filteredMails.length === 0 ? (
-                    <div className="flex h-full items-center justify-center text-sm text-slate-400 dark:text-slate-500">
-                        Aucun message trouvé.
+                {loading && mails.length === 0 ? (
+                    <div className="flex h-full items-center justify-center text-sm text-slate-400">
+                        Chargement des messages...
+                    </div>
+                ) : error ? (
+                    <div className="flex h-full flex-col items-center justify-center gap-4 px-6 text-center">
+                        <p className="text-sm text-red-500">{error}</p>
+
+                        <button
+                            onClick={loadInbox}
+                            className="rounded-lg bg-[#4B34C8] px-4 py-2 text-sm text-white hover:bg-[#3C28A8]"
+                        >
+                            Réessayer
+                        </button>
+                    </div>
+                ) : filteredMails.length === 0 ? (
+                    <div className="flex h-full items-center justify-center text-sm text-slate-400">
+                        {search
+                            ? 'Aucun message trouvé.'
+                            : 'Votre boîte de réception est vide.'}
                     </div>
                 ) : (
                     filteredMails.map(mail => (
-                        <div
-                            key={mail.id}
-                            className={`flex items-center gap-4 border-b border-slate-100 dark:border-slate-800 px-6 py-4 transition hover:bg-slate-50 dark:hover:bg-slate-800/60 ${mail.unread ? 'bg-[#F7F5FF] dark:bg-[#4B34C8]/20' : 'bg-white dark:bg-slate-900'
-                                }`}
+                        <button
+                            key={mail.uid}
+                            onClick={() => openMessage(mail.uid)}
+                            className={`flex w-full items-center gap-4 border-b border-slate-100 px-6 py-4 text-left transition hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/60 ${
+                                mail.unread
+                                    ? 'bg-[#F7F5FF] dark:bg-[#4B34C8]/20'
+                                    : 'bg-white dark:bg-slate-900'
+                            }`}
                         >
-                            <input
-                                type="checkbox"
-                                checked={selectedIds.includes(mail.id)}
-                                onChange={() => toggleSelect(mail.id)}
-                                className="h-4 w-4 accent-[#4B34C8]"
-                            />
-
-                            <button
-                                onClick={() => toggleStar(mail.id)}
-                                className="text-lg text-amber-400"
-                                title="Marquer comme important"
-                            >
-                                {mail.starred ? '★' : '☆'}
-                            </button>
-
                             <div className="min-w-0 flex-1">
+
                                 <div className="flex items-center justify-between gap-4">
-                                    <p className={`truncate text-sm ${mail.unread
+                                    <p className={`truncate text-sm ${
+                                        mail.unread
                                             ? 'font-bold text-slate-800 dark:text-slate-100'
                                             : 'font-medium text-slate-600 dark:text-slate-300'
-                                        }`}>
-                                        {mail.sender}
+                                    }`}>
+                                        {mail.sender || mail.senderEmail}
                                     </p>
 
                                     <span className="shrink-0 text-xs text-slate-400 dark:text-slate-500">
-                                        {mail.date}
+                                        {formatDate(mail.date)}
                                     </span>
                                 </div>
 
-                                <p className={`mt-1 truncate text-sm ${mail.unread
+                                <p className={`mt-1 truncate text-sm ${
+                                    mail.unread
                                         ? 'font-semibold text-slate-700 dark:text-slate-200'
                                         : 'text-slate-600 dark:text-slate-300'
-                                    }`}>
+                                }`}>
                                     {mail.subject}
                                 </p>
 
                                 <p className="mt-1 truncate text-sm text-slate-400 dark:text-slate-500">
                                     {mail.preview}
                                 </p>
+
                             </div>
 
                             {mail.unread && (
                                 <span className="h-2 w-2 shrink-0 rounded-full bg-gradient-to-br from-[#4B34C8] to-[#1F7AE0]" />
                             )}
-                        </div>
+                        </button>
                     ))
                 )}
+
             </div>
+
+            {/* CHARGEMENT DU DETAIL */}
+            {loadingDetail && (
+                <div className="border-t border-slate-100 px-6 py-3 text-center text-sm text-slate-400">
+                    Ouverture du message...
+                </div>
+            )}
+
         </div>
     )
 }

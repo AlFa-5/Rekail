@@ -116,6 +116,12 @@ public class AuthController {
             session.setAttribute("userEmail", user.getEmail());
             session.setAttribute("displayName", user.getDisplayName());
 
+// Identifiants IMAP conservés uniquement côté serveur
+            session.setAttribute("imapPassword", request.getPassword());
+
+// Expiration après 15 minutes d'inactivité
+            session.setMaxInactiveInterval(15 * 60);
+
             // Préparer la réponse utilisateur.
             UserResponse userResponse =
                     new UserResponse(
