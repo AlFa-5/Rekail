@@ -1,6 +1,7 @@
 
-import { RefreshCw, ArrowLeft, MailOpen, Search } from 'lucide-react'
+import { RefreshCw, ArrowLeft, MailOpen, Search, Reply } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import type { Draft } from './message'
 
 const API_URL = 'http://192.168.88.19:8080/rekail_back/api'
 
@@ -17,6 +18,7 @@ type Mail = {
 type MailDetail = {
     uid: number
     sender: string
+    senderEmail: string
     subject: string
     date: string
     body: string
@@ -38,7 +40,11 @@ function formatDate(date: string) {
     }).format(parsedDate)
 }
 
-function Inbox() {
+type InboxProps = {
+    onReply: (draft: Draft) => void
+}
+
+function Inbox({ onReply }: InboxProps) {
     const [mails, setMails] = useState<Mail[]>([])
     const [search, setSearch] = useState('')
     const [loading, setLoading] = useState(true)
@@ -129,6 +135,24 @@ function Inbox() {
             .includes(search.toLowerCase())
     )
 
+    // Prépare la réponse au message ouvert
+    const handleReply = (mail: MailDetail) => {
+        const subject = /^re\s*:/i.test(mail.subject ?? '')
+            ? mail.subject
+            : `Re: ${mail.subject ?? ''}`
+
+        const quoted = (mail.body ?? '')
+            .split('\n')
+            .map(line => `> ${line}`)
+            .join('\n')
+
+        onReply({
+            recipient: mail.senderEmail,
+            subject,
+            content: `\n\nLe ${formatDate(mail.date)}, ${mail.sender} a écrit :\n${quoted}`
+        })
+    }
+
     if (selectedMail) {
         return (
             <div className="flex h-full min-h-0 flex-col bg-white dark:bg-slate-900">
@@ -151,6 +175,15 @@ function Inbox() {
                             {formatDate(selectedMail.date)}
                         </p>
                     </div>
+
+                    <button
+                        type="button"
+                        onClick={() => handleReply(selectedMail)}
+                        className="flex shrink-0 items-center gap-2 rounded-lg bg-gradient-to-br from-[#4B34C8] to-[#1F7AE0] px-4 py-2 text-sm font-medium text-white transition hover:brightness-110"
+                    >
+                        <Reply size={17} />
+                        Répondre
+                    </button>
 
                 </div>
 

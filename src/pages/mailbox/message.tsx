@@ -1,4 +1,3 @@
-
 import {
     Video,
     VideoOff,
@@ -15,14 +14,22 @@ import type { ChatMessage } from './chat'
 // Adresse du backend Rekail
 const API_URL = 'http://192.168.88.19:8080/rekail_back/api'
 
-type MessageProps = {
-    onClose: () => void
+// Valeurs de départ du formulaire (utilisées pour répondre)
+export type Draft = {
+    recipient: string
+    subject: string
+    content: string
 }
 
-function Message({ onClose }: MessageProps) {
-    const [recipient, setRecipient] = useState('')
-    const [subject, setSubject] = useState('')
-    const [content, setContent] = useState('')
+type MessageProps = {
+    onClose: () => void
+    draft?: Draft | null
+}
+
+function Message({ onClose, draft }: MessageProps) {
+    const [recipient, setRecipient] = useState(draft?.recipient ?? '')
+    const [subject, setSubject] = useState(draft?.subject ?? '')
+    const [content, setContent] = useState(draft?.content ?? '')
 
     const [inCall, setInCall] = useState(false)
     const [chatOpen, setChatOpen] = useState(false)
@@ -289,6 +296,7 @@ function Message({ onClose }: MessageProps) {
                 {/* CONTENU */}
                 <textarea
                     required
+                    autoFocus={Boolean(draft)}
                     value={content}
                     onChange={(e) => setContent(e.target.value)}
                     placeholder="Écrivez votre message..."

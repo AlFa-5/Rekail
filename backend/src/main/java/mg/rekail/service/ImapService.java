@@ -1,4 +1,3 @@
-
 package mg.rekail.service;
 
 import jakarta.json.Json;
@@ -14,6 +13,7 @@ import jakarta.mail.UIDFolder;
 
 import java.text.SimpleDateFormat;
 import java.util.Date;
+import java.util.Objects;
 import java.util.Properties;
 
 public class ImapService {
@@ -163,11 +163,23 @@ public class ImapService {
             }
 
             String sender = "";
+            String senderEmail = "";
 
             Address[] addresses = message.getFrom();
 
             if (addresses != null && addresses.length > 0) {
-                sender = addresses[0].toString();
+                if (addresses[0] instanceof InternetAddress internetAddress) {
+                    senderEmail = Objects.toString(
+                            internetAddress.getAddress(), "");
+
+                    sender = internetAddress.getPersonal();
+
+                    if (sender == null || sender.isBlank()) {
+                        sender = senderEmail;
+                    }
+                } else {
+                    sender = addresses[0].toString();
+                }
             }
 
             String subject = message.getSubject();
@@ -191,6 +203,7 @@ public class ImapService {
             return Json.createObjectBuilder()
                     .add("uid", uid)
                     .add("sender", sender)
+                    .add("senderEmail", senderEmail)
                     .add("subject", subject)
                     .add("date", formattedDate)
                     .add("body", extractBody(message))
