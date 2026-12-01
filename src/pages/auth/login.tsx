@@ -1,9 +1,8 @@
-
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import ThemeToggle from '../../components/ThemeToggle'
 
-const API_URL = 'http://192.168.88.19:8080/rekail_back/api'
+const API_URL = '/api'
 
 function Login() {
     const navigate = useNavigate()
@@ -41,7 +40,6 @@ function Login() {
                 throw new Error('Réponse invalide du serveur.')
             }
 
-            // Conserver uniquement les informations publiques de l'utilisateur.
             sessionStorage.setItem(
                 'rekail_user',
                 JSON.stringify(data.user)

@@ -1,3 +1,4 @@
+
 import {
     Video,
     VideoOff,
@@ -28,6 +29,8 @@ type MessageProps = {
 
 function Message({ onClose, draft }: MessageProps) {
     const [recipient, setRecipient] = useState(draft?.recipient ?? '')
+    const [onlineStatus, setOnlineStatus] = useState<boolean | null>(null)
+    const [checkingStatus, setCheckingStatus] = useState(false)
     const [subject, setSubject] = useState(draft?.subject ?? '')
    const [content, setContent] = useState('')
 
@@ -48,7 +51,70 @@ useEffect(() => {
     const [sending, setSending] = useState(false)
     const [sendStatus, setSendStatus] = useState('')
 
-    const contact = findContact(recipient)
+    // Récupérer le statut réel du destinataire depuis le backend
+    useEffect(() => {
+        const email = recipient.trim()
+
+        setOnlineStatus(null)
+
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            setCheckingStatus(false)
+            return
+        }
+
+        let cancelled = false
+
+        setCheckingStatus(true)
+
+        const timer = setTimeout(async () => {
+            try {
+                const response = await fetch(
+                    `${API_URL}/auth/status?email=${encodeURIComponent(email)}`,
+                    {
+                        method: 'GET',
+                        credentials: 'include',
+                        cache: 'no-store',
+                    }
+                )
+
+                if (!response.ok) {
+                    if (!cancelled) setOnlineStatus(null)
+                    return
+                }
+
+                const data = await response.json()
+
+                if (!cancelled) {
+                    setOnlineStatus(data.status === 'ONLINE')
+                }
+
+            } catch (error) {
+                console.error('Erreur de récupération du statut :', error)
+
+                if (!cancelled) setOnlineStatus(null)
+
+            } finally {
+                if (!cancelled) setCheckingStatus(false)
+            }
+        }, 400)
+
+        return () => {
+            cancelled = true
+            clearTimeout(timer)
+        }
+    }, [recipient])
+
+    // Conserver le nom des contacts connus
+    const knownContact = findContact(recipient)
+
+    const contact = recipient.trim()
+        ? {
+            name: knownContact?.name ?? recipient.trim().split('@')[0],
+            email: recipient.trim(),
+            online: onlineStatus === true,
+        }
+        : undefined
+
     const canCall = contact?.online === true
 
     // Le chat n'est possible que si la personne est en ligne
@@ -158,43 +224,41 @@ useEffect(() => {
 
                 <div className="flex items-center gap-1">
 
+                    {/* BOUTON CHAT */}
                     <button
                         type="button"
                         onClick={() => canCall && setChatOpen(open => !open)}
                         disabled={!canCall}
                         title={chatTitle}
                         aria-label={chatTitle}
-                        className={`rounded-lg px-3 py-2 transition ${
-                            canCall
-                                ? `${showChat
-                                    ? 'text-[#4B34C8] dark:text-[#A99BFF]'
-                                    : 'text-slate-500 dark:text-slate-300'
-                                } hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-[#4B34C8] dark:hover:text-[#A99BFF]`
-                                : 'cursor-not-allowed text-slate-300 dark:text-slate-600'
-                        }`}
+                        className={`rounded-lg border px-3 py-2 transition ${canCall
+                            ? 'text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300'
+                            : 'cursor-not-allowed text-slate-300 dark:text-slate-600'
+                            }`}
                     >
                         {canCall
                             ? <MessageCircle size={19} />
                             : <MessageCircleOff size={19} />}
                     </button>
 
+                    {/* BOUTON APPEL VIDÉO */}
                     <button
                         type="button"
                         onClick={() => canCall && setInCall(true)}
                         disabled={!canCall}
                         title={callTitle}
                         aria-label={callTitle}
-                        className={`rounded-lg px-3 py-2 transition ${
-                            canCall
-                                ? 'text-slate-500 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-[#4B34C8] dark:hover:text-[#A99BFF]'
-                                : 'cursor-not-allowed text-slate-300 dark:text-slate-600'
-                        }`}
+                        className={`rounded-lg border px-3 py-2 transition ${canCall
+                            ? 'text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300'
+                            : 'cursor-not-allowed text-slate-300 dark:text-slate-600'
+                            }`}
                     >
                         {canCall
                             ? <Video size={19} />
                             : <VideoOff size={19} />}
                     </button>
 
+                    {/* FERMER */}
                     <button
                         type="button"
                         onClick={onClose}
@@ -239,9 +303,8 @@ useEffect(() => {
             {/* FORMULAIRE EMAIL */}
             <form
                 onSubmit={handleSubmit}
-                className={`flex flex-1 flex-col min-h-0 ${
-                    showChat ? 'hidden' : ''
-                }`}
+                className={`flex flex-1 flex-col min-h-0 ${showChat ? 'hidden' : ''
+                    }`}
             >
 
                 {/* DESTINATAIRE */}
@@ -265,23 +328,28 @@ useEffect(() => {
                     />
 
                     {contact && (
-                        <span className={`flex shrink-0 items-center gap-1.5 text-xs ${
-                            contact.online
+                        <span className={`flex shrink-0 items-center gap-1.5 text-xs ${checkingStatus
+                            ? 'text-blue-500'
+                            : onlineStatus === true
                                 ? 'text-emerald-600 dark:text-emerald-400'
                                 : 'text-slate-400 dark:text-slate-500'
-                        }`}>
-
-                            <span className={`h-2 w-2 rounded-full ${
-                                contact.online
+                            }`}>
+                            <span className={`h-2 w-2 rounded-full ${checkingStatus
+                                ? 'bg-blue-500 animate-pulse'
+                                : onlineStatus === true
                                     ? 'bg-emerald-500'
                                     : 'bg-slate-400 dark:bg-slate-600'
-                            }`} />
+                                }`} />
 
-                            {contact.online ? 'En ligne' : 'Hors ligne'}
-
+                            {checkingStatus
+                                ? 'Vérification...'
+                                : onlineStatus === true
+                                    ? 'En ligne'
+                                    : onlineStatus === false
+                                        ? 'Hors ligne'
+                                        : 'Statut indisponible'}
                         </span>
                     )}
-
                 </div>
 
                 {/* OBJET */}
@@ -319,11 +387,10 @@ useEffect(() => {
                     {sendStatus && (
                         <p
                             role="status"
-                            className={`mr-auto text-xs ${
-                                sendStatus === 'Message envoyé avec succès.'
-                                    ? 'text-emerald-600 dark:text-emerald-400'
-                                    : 'text-red-500'
-                            }`}
+                            className={`mr-auto text-xs ${sendStatus === 'Message envoyé avec succès.'
+                                ? 'text-emerald-600 dark:text-emerald-400'
+                                : 'text-red-500'
+                                }`}
                         >
                             {sendStatus}
                         </p>

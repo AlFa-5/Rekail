@@ -54,6 +54,7 @@ type InboxProps = {
 
 function Inbox({ onReply }: InboxProps) {
     const [mails, setMails] = useState<Mail[]>([])
+    const [senderStatuses, setSenderStatuses] = useState<Record<string, boolean | null>>({})
     const [search, setSearch] = useState('')
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState('')
@@ -106,6 +107,61 @@ function Inbox({ onReply }: InboxProps) {
     useEffect(() => {
         loadInbox()
     }, [])
+    // Récupérer le statut en ligne des expéditeurs
+    useEffect(() => {
+        let cancelled = false
+
+        const emails = [...new Set(
+            mails
+                .map(mail => mail.senderEmail?.trim().toLowerCase())
+                .filter((email): email is string => Boolean(email))
+        )]
+
+        const loadSenderStatuses = async () => {
+            const statuses: Record<string, boolean | null> = {}
+
+            await Promise.all(
+                emails.map(async email => {
+                    try {
+                        const response = await fetch(
+                            `${API_URL}/auth/status?email=${encodeURIComponent(email)}`,
+                            {
+                                method: 'GET',
+                                credentials: 'include',
+                                cache: 'no-store'
+                            }
+                        )
+
+                        if (!response.ok) {
+                            statuses[email] = null
+                            return
+                        }
+
+                        const data = await response.json()
+
+                        statuses[email] = data.status === 'ONLINE'
+
+                    } catch {
+                        statuses[email] = null
+                    }
+                })
+            )
+
+            if (!cancelled) {
+                setSenderStatuses(statuses)
+            }
+        }
+
+        if (emails.length > 0) {
+            loadSenderStatuses()
+        } else {
+            setSenderStatuses({})
+        }
+
+        return () => {
+            cancelled = true
+        }
+    }, [mails])
 
     // ==========================================
     // OUVRIR UN MESSAGE
@@ -498,13 +554,12 @@ const handleReply = (mail: MailDetail) => {
 
                             <div
                                 key={mail.uid}
-                                className={`flex items-center gap-4 border-b border-slate-100 px-6 py-4 transition dark:border-slate-800 ${
-                                    selectedUids.includes(mail.uid)
+                                className={`flex items-center gap-4 border-b border-slate-100 px-6 py-4 transition dark:border-slate-800 ${selectedUids.includes(mail.uid)
                                         ? 'bg-[#F0EDFF] dark:bg-[#4B34C8]/20'
                                         : mail.unread
                                             ? 'bg-[#F7F5FF] dark:bg-[#4B34C8]/10'
                                             : 'bg-white dark:bg-slate-900'
-                                }`}
+                                    }`}
                             >
 
                                 {/* CASE À COCHER */}
@@ -527,13 +582,37 @@ const handleReply = (mail: MailDetail) => {
 
                                     <div className="flex items-center justify-between gap-4">
 
-                                        <p className={`truncate text-sm ${
-                                            mail.unread
-                                                ? 'font-bold text-slate-800 dark:text-slate-100'
-                                                : 'font-medium text-slate-600 dark:text-slate-300'
-                                        }`}>
-                                            {mail.sender || mail.senderEmail}
-                                        </p>
+                                        <div className="flex min-w-0 items-center gap-2">
+                                            <p className={`truncate text-sm ${mail.unread
+                                                    ? 'font-bold text-slate-800 dark:text-slate-100'
+                                                    : 'font-medium text-slate-600 dark:text-slate-300'
+                                                }`}>
+                                                {mail.sender || mail.senderEmail}
+                                            </p>
+
+                                            {mail.senderEmail && (
+                                                <span className="flex shrink-0 items-center gap-1 text-[11px]">
+                                                    <span className={`h-2 w-2 rounded-full ${senderStatuses[mail.senderEmail.trim().toLowerCase()] === true
+                                                            ? 'bg-emerald-500'
+                                                            : senderStatuses[mail.senderEmail.trim().toLowerCase()] === false
+                                                                ? 'bg-slate-400'
+                                                                : 'bg-slate-300 animate-pulse'
+                                                        }`} />
+
+                                                    <span className={
+                                                        senderStatuses[mail.senderEmail.trim().toLowerCase()] === true
+                                                            ? 'text-emerald-600 dark:text-emerald-400'
+                                                            : 'text-slate-400 dark:text-slate-500'
+                                                    }>
+                                                        {senderStatuses[mail.senderEmail.trim().toLowerCase()] === true
+                                                            ? 'En ligne'
+                                                            : senderStatuses[mail.senderEmail.trim().toLowerCase()] === false
+                                                                ? 'Hors ligne'
+                                                                : 'Vérification...'}
+                                                    </span>
+                                                </span>
+                                            )}
+                                        </div>
 
                                         <span className="shrink-0 text-xs text-slate-400 dark:text-slate-500">
                                             {formatDate(mail.date)}
@@ -541,11 +620,10 @@ const handleReply = (mail: MailDetail) => {
 
                                     </div>
 
-                                    <p className={`mt-1 truncate text-sm ${
-                                        mail.unread
+                                    <p className={`mt-1 truncate text-sm ${mail.unread
                                             ? 'font-semibold text-slate-700 dark:text-slate-200'
                                             : 'text-slate-600 dark:text-slate-300'
-                                    }`}>
+                                        }`}>
                                         {mail.subject}
                                     </p>
 
@@ -580,60 +658,60 @@ const handleReply = (mail: MailDetail) => {
             )}
             {/* FENÊTRE DE CONFIRMATION */}
 
-{showDeleteModal && (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 px-4 backdrop-blur-sm">
+            {showDeleteModal && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 px-4 backdrop-blur-sm">
 
-        <div className="w-full max-w-md overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900">
+                    <div className="w-full max-w-md overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900">
 
-            {/* CONTENU */}
+                        {/* CONTENU */}
 
-            <div className="px-7 pb-6 pt-8 text-center">
+                        <div className="px-7 pb-6 pt-8 text-center">
 
-                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-red-50 text-red-500 dark:bg-red-500/10">
-                    <Trash2 size={28} />
+                            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-red-50 text-red-500 dark:bg-red-500/10">
+                                <Trash2 size={28} />
+                            </div>
+
+                            <h3 className="mt-5 text-xl font-bold text-slate-800 dark:text-white">
+                                Supprimer les messages ?
+                            </h3>
+
+                            <p className="mx-auto mt-3 max-w-sm text-sm leading-6 text-slate-500 dark:text-slate-400">
+                                Vous êtes sur le point de supprimer{' '}
+                                <span className="font-semibold text-slate-800 dark:text-slate-200">
+                                    {selectedUids.length} message(s)
+                                </span>
+                                . Cette action est définitive et les messages ne pourront pas être récupérés.
+                            </p>
+
+                        </div>
+
+                        {/* ACTIONS */}
+
+                        <div className="flex gap-3 border-t border-slate-100 bg-slate-50/70 px-7 py-5 dark:border-slate-800 dark:bg-slate-800/40">
+
+                            <button
+                                type="button"
+                                onClick={() => setShowDeleteModal(false)}
+                                className="flex-1 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+                            >
+                                Annuler
+                            </button>
+
+                            <button
+                                type="button"
+                                onClick={deleteSelectedMessages}
+                                disabled={deleting}
+                                className="flex-1 rounded-xl bg-red-500 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-red-600 disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                                {deleting ? 'Suppression...' : 'Oui, supprimer'}
+                            </button>
+
+                        </div>
+
+                    </div>
+
                 </div>
-
-                <h3 className="mt-5 text-xl font-bold text-slate-800 dark:text-white">
-                    Supprimer les messages ?
-                </h3>
-
-                <p className="mx-auto mt-3 max-w-sm text-sm leading-6 text-slate-500 dark:text-slate-400">
-                    Vous êtes sur le point de supprimer{' '}
-                    <span className="font-semibold text-slate-800 dark:text-slate-200">
-                        {selectedUids.length} message(s)
-                    </span>
-                    . Cette action est définitive et les messages ne pourront pas être récupérés.
-                </p>
-
-            </div>
-
-            {/* ACTIONS */}
-
-            <div className="flex gap-3 border-t border-slate-100 bg-slate-50/70 px-7 py-5 dark:border-slate-800 dark:bg-slate-800/40">
-
-                <button
-                    type="button"
-                    onClick={() => setShowDeleteModal(false)}
-                    className="flex-1 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
-                >
-                    Annuler
-                </button>
-
-                <button
-                    type="button"
-                    onClick={deleteSelectedMessages}
-                    disabled={deleting}
-                    className="flex-1 rounded-xl bg-red-500 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-red-600 disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                    {deleting ? 'Suppression...' : 'Oui, supprimer'}
-                </button>
-
-            </div>
-
-        </div>
-
-    </div>
-)}
+            )}
 
         </div>
     )
