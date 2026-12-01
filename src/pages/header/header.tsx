@@ -1,8 +1,61 @@
 
+import { useEffect, useState } from 'react'
 import { Search, Bell } from 'lucide-react'
 import ThemeToggle from '../../components/ThemeToggle'
 
+const API_URL = 'http://localhost:8080/rekail_back/api'
+
+interface User {
+  id: number
+  email: string
+  displayName: string
+}
+
+interface AuthResponse {
+  success: boolean
+  user: User
+}
+
 function Header() {
+  const [user, setUser] = useState<User | null>(null)
+
+  useEffect(() => {
+    async function loadCurrentUser() {
+      try {
+        const response = await fetch(`${API_URL}/auth/me`, {
+          method: 'GET',
+          credentials: 'include',
+          headers: {
+            'Content-Type': 'application/json'
+          }
+        })
+
+        if (!response.ok) {
+          setUser(null)
+          return
+        }
+
+        const data: AuthResponse = await response.json()
+
+        if (data.success && data.user) {
+          setUser(data.user)
+        }
+      } catch (error) {
+        console.error('Erreur de récupération de l’utilisateur :', error)
+        setUser(null)
+      }
+    }
+
+    loadCurrentUser()
+  }, [])
+
+  const displayName =
+    user?.displayName?.trim() ||
+    user?.email?.split('@')[0] ||
+    'Utilisateur'
+
+  const avatar = displayName.charAt(0).toUpperCase()
+
   return (
     <header className="h-[76px] bg-[#F1EFFA] dark:bg-slate-950 px-6 flex items-center gap-5">
 
@@ -17,6 +70,7 @@ function Header() {
           Rekail
         </h1>
       </div>
+
       {/* BARRE DE RECHERCHE */}
       <div className="flex flex-1 justify-start">
         <div className="flex w-full max-w-[480px] items-center gap-3 rounded-xl border border-slate-200/80 bg-white dark:border-slate-700 dark:bg-slate-900 px-4 py-2.5 transition focus-within:border-[#4B34C8] focus-within:ring-2 focus-within:ring-[#4B34C8]/10">
@@ -47,15 +101,15 @@ function Header() {
 
         <div className="flex items-center gap-3">
           <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#E9E5FB] dark:bg-[#4B34C8]/25 font-semibold text-[#4B34C8] dark:text-[#A99BFF]">
-            U
+            {avatar}
           </div>
 
           <div>
             <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
-              Utilisateur
+              {displayName}
             </p>
             <p className="text-xs text-emerald-600">
-              Connecté
+              {user ? 'Connecté' : 'Session indisponible'}
             </p>
           </div>
         </div>

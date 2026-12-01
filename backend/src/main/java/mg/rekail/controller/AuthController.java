@@ -3,27 +3,24 @@ package mg.rekail.controller;
 
 import jakarta.json.Json;
 import jakarta.json.JsonObject;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.POST;
-import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
-import jakarta.ws.rs.QueryParam;
+import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+import jakarta.ws.rs.GET;
 import mg.rekail.dto.LoginRequest;
+import mg.rekail.dto.RegistrationResult;
 import mg.rekail.dto.UserResponse;
 import mg.rekail.entity.VirtualUser;
 import mg.rekail.security.AuthenticationService;
+import mg.rekail.service.UserService;
 
 import java.util.Optional;
-
-import mg.rekail.dto.RegistrationResult;
-import mg.rekail.service.EmailService;
-import mg.rekail.service.UserService;
-import mg.rekail.service.VerificationService;
-
-import java.sql.SQLException;
 
 @Path("/auth")
 @Consumes(MediaType.APPLICATION_JSON)
@@ -31,9 +28,7 @@ import java.sql.SQLException;
 public class AuthController {
 
     private final UserService userService = new UserService();
-    private final EmailService emailService = new EmailService();
-    private final VerificationService verificationService =
-            new VerificationService();
+
     private final AuthenticationService authenticationService =
             new AuthenticationService();
 
@@ -48,15 +43,10 @@ public class AuthController {
             RegistrationResult result =
                     userService.register(email, password);
 
-            emailService.sendVerificationEmail(
-                    result.getEmail(),
-                    result.getVerificationToken()
-            );
-
             JsonObject response = Json.createObjectBuilder()
                     .add("success", true)
                     .add("message",
-                            "Inscription réussie. Consultez votre email pour confirmer votre compte.")
+                            "Inscription réussie. Votre compte est immédiatement actif.")
                     .add("userId", result.getUserId())
                     .build();
 
@@ -75,53 +65,19 @@ public class AuthController {
             e.printStackTrace();
 
             return Response.status(Response.Status.INTERNAL_SERVER_ERROR)
-                    .entity(error("Une erreur est survenue pendant l'inscription."))
-                    .build();
-        }
-    }
-
-    @GET
-    @Path("/verify")
-    public Response verifyEmail(@QueryParam("token") String token) {
-
-        try {
-            boolean verified =
-                    verificationService.verifyAccount(token);
-
-            if (!verified) {
-                return Response.status(Response.Status.BAD_REQUEST)
-                        .entity(error(
-                                "Le lien de vérification est invalide ou expiré."
-                        ))
-                        .build();
-            }
-
-            JsonObject response = Json.createObjectBuilder()
-                    .add("success", true)
-                    .add("message", "Votre adresse email est confirmée.")
-                    .build();
-
-            return Response.ok(response).build();
-
-        } catch (IllegalArgumentException e) {
-
-            return Response.status(Response.Status.BAD_REQUEST)
-                    .entity(error(e.getMessage()))
-                    .build();
-
-        } catch (Exception e) {
-
-            e.printStackTrace();
-
-            return Response.status(Response.Status.INTERNAL_SERVER_ERROR)
-                    .entity(error("Erreur pendant la vérification du compte."))
+                    .entity(error(
+                            "Une erreur est survenue pendant l'inscription."
+                    ))
                     .build();
         }
     }
 
     @POST
     @Path("/login")
-    public Response login(LoginRequest request) {
+    public Response login(
+            LoginRequest request,
+            @Context HttpServletRequest httpRequest
+    ) {
 
         try {
             if (request == null) {
@@ -138,21 +94,47 @@ public class AuthController {
 
             if (authenticatedUser.isEmpty()) {
                 return Response.status(Response.Status.UNAUTHORIZED)
-                        .entity(error("Adresse email ou mot de passe incorrect."))
+                        .entity(error(
+                                "Adresse email ou mot de passe incorrect."
+                        ))
                         .build();
             }
 
             VirtualUser user = authenticatedUser.get();
 
+            // Invalider une éventuelle ancienne session.
+            HttpSession oldSession = httpRequest.getSession(false);
+
+            if (oldSession != null) {
+                oldSession.invalidate();
+            }
+
+            // Créer une nouvelle session authentifiée.
+            HttpSession session = httpRequest.getSession(true);
+
+            session.setAttribute("userId", user.getId());
+            session.setAttribute("userEmail", user.getEmail());
+            session.setAttribute("displayName", user.getDisplayName());
+
+            // Préparer la réponse utilisateur.
             UserResponse userResponse =
-                    new UserResponse(user.getId(), user.getEmail());
+                    new UserResponse(
+                            user.getId(),
+                            user.getEmail(),
+                            user.getDisplayName()
+                    );
 
             JsonObject response = Json.createObjectBuilder()
                     .add("success", true)
                     .add("message", "Connexion réussie.")
                     .add("user", Json.createObjectBuilder()
                             .add("id", userResponse.getId())
-                            .add("email", userResponse.getEmail()))
+                            .add("email", userResponse.getEmail())
+                            .add("displayName",
+                                    userResponse.getDisplayName() != null
+                                            ? userResponse.getDisplayName()
+                                            : "")
+                    )
                     .build();
 
             return Response.ok(response).build();
@@ -172,7 +154,66 @@ public class AuthController {
                     .build();
         }
     }
+    @GET
+    @Path("/me")
+    public Response currentUser(
+            @Context HttpServletRequest httpRequest
+    ) {
 
+        HttpSession session = httpRequest.getSession(false);
+
+        if (session == null) {
+            return Response.status(Response.Status.UNAUTHORIZED)
+                    .entity(error("Aucune session authentifiée."))
+                    .build();
+        }
+
+        Object userId = session.getAttribute("userId");
+        Object userEmail = session.getAttribute("userEmail");
+        Object displayName = session.getAttribute("displayName");
+
+        if (!(userId instanceof Number)
+                || !(userEmail instanceof String)) {
+
+            return Response.status(Response.Status.UNAUTHORIZED)
+                    .entity(error("Session invalide."))
+                    .build();
+        }
+
+        JsonObject response = Json.createObjectBuilder()
+                .add("success", true)
+                .add("user", Json.createObjectBuilder()
+                        .add("id", ((Number) userId).longValue())
+                        .add("email", (String) userEmail)
+                        .add("displayName",
+                                displayName instanceof String
+                                        ? (String) displayName
+                                        : "")
+                )
+                .build();
+
+        return Response.ok(response).build();
+    }
+
+    @POST
+    @Path("/logout")
+    public Response logout(
+            @Context HttpServletRequest httpRequest
+    ) {
+
+        HttpSession session = httpRequest.getSession(false);
+
+        if (session != null) {
+            session.invalidate();
+        }
+
+        JsonObject response = Json.createObjectBuilder()
+                .add("success", true)
+                .add("message", "Déconnexion réussie.")
+                .build();
+
+        return Response.ok(response).build();
+    }
     private JsonObject error(String message) {
         return Json.createObjectBuilder()
                 .add("success", false)

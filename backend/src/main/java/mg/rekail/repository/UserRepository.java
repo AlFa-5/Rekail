@@ -41,7 +41,7 @@ public class UserRepository {
         String sql = """
             INSERT INTO virtual_users
                 (domain_id, email, password, active)
-            VALUES (?, ?, ?, FALSE)
+            VALUES (?, ?, ?, TRUE)
             """;
 
         try (Connection connection = DatabaseConnection.getConnection();
@@ -72,11 +72,11 @@ public class UserRepository {
     public Optional<VirtualUser> findByEmail(String email) throws SQLException {
 
         String sql = """
-                SELECT id, domain_id, email, password, active,
-                       created_at, email_verified_at
-                FROM virtual_users
-                WHERE email = ?
-                """;
+            SELECT id, domain_id, email, display_name, password, active,
+                   created_at, email_verified_at
+            FROM virtual_users
+            WHERE email = ?
+            """;
 
         try (Connection connection = DatabaseConnection.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
@@ -91,6 +91,7 @@ public class UserRepository {
                     user.setId(result.getLong("id"));
                     user.setDomainId(result.getLong("domain_id"));
                     user.setEmail(result.getString("email"));
+                    user.setDisplayName(result.getString("display_name"));
                     user.setPassword(result.getString("password"));
                     user.setActive(result.getBoolean("active"));
 
@@ -114,6 +115,7 @@ public class UserRepository {
 
     // Vérifier si un email existe
     public boolean existsByEmail(String email) throws SQLException {
+
         String sql = "SELECT 1 FROM virtual_users WHERE email = ? LIMIT 1";
 
         try (Connection connection = DatabaseConnection.getConnection();
@@ -126,6 +128,8 @@ public class UserRepository {
             }
         }
     }
+
+    // Enregistrer un jeton de vérification
     public void saveVerificationToken(
             long userId,
             String tokenHash,
@@ -133,11 +137,11 @@ public class UserRepository {
     ) throws SQLException {
 
         String sql = """
-        UPDATE virtual_users
-        SET verification_token_hash = ?,
-            verification_expires_at = ?
-        WHERE id = ?
-        """;
+            UPDATE virtual_users
+            SET verification_token_hash = ?,
+                verification_expires_at = ?
+            WHERE id = ?
+            """;
 
         try (Connection connection = DatabaseConnection.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
@@ -153,18 +157,20 @@ public class UserRepository {
             }
         }
     }
+
+    // Activer un compte après vérification de l'email
     public boolean activateUser(String tokenHash) throws SQLException {
 
         String sql = """
-        UPDATE virtual_users
-        SET active = TRUE,
-            email_verified_at = CURRENT_TIMESTAMP,
-            verification_token_hash = NULL,
-            verification_expires_at = NULL
-        WHERE verification_token_hash = ?
-          AND verification_expires_at > CURRENT_TIMESTAMP
-          AND active = FALSE
-        """;
+            UPDATE virtual_users
+            SET active = TRUE,
+                email_verified_at = CURRENT_TIMESTAMP,
+                verification_token_hash = NULL,
+                verification_expires_at = NULL
+            WHERE verification_token_hash = ?
+              AND verification_expires_at > CURRENT_TIMESTAMP
+              AND active = FALSE
+            """;
 
         try (Connection connection = DatabaseConnection.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
@@ -175,6 +181,7 @@ public class UserRepository {
         }
     }
 
+    // Créer un compte avec son jeton de vérification
     public long createUserWithVerification(
             long domainId,
             String email,
@@ -184,17 +191,17 @@ public class UserRepository {
     ) throws SQLException {
 
         String insertUser = """
-        INSERT INTO virtual_users
-            (domain_id, email, password, active)
-        VALUES (?, ?, ?, FALSE)
-        """;
+            INSERT INTO virtual_users
+                (domain_id, email, password, active)
+            VALUES (?, ?, ?, FALSE)
+            """;
 
         String updateToken = """
-        UPDATE virtual_users
-        SET verification_token_hash = ?,
-            verification_expires_at = ?
-        WHERE id = ?
-        """;
+            UPDATE virtual_users
+            SET verification_token_hash = ?,
+                verification_expires_at = ?
+            WHERE id = ?
+            """;
 
         try (Connection connection = DatabaseConnection.getConnection()) {
 
@@ -270,5 +277,4 @@ public class UserRepository {
             }
         }
     }
-
 }

@@ -6,29 +6,21 @@ import mg.rekail.repository.UserRepository;
 import org.mindrot.jbcrypt.BCrypt;
 
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.security.SecureRandom;
 import java.sql.SQLException;
-import java.time.LocalDateTime;
-import java.util.Base64;
-import java.util.HexFormat;
 import java.util.Locale;
 
 public class UserService {
 
     private final UserRepository userRepository;
-    private final SecureRandom secureRandom;
 
     public UserService() {
         this.userRepository = new UserRepository();
-        this.secureRandom = new SecureRandom();
     }
 
     public RegistrationResult register(String email, String password)
-            throws SQLException, NoSuchAlgorithmException {
+            throws SQLException {
 
-        // 1. Vérification des données
+        // 1. Vérifier les données
         if (email == null || email.isBlank()) {
             throw new IllegalArgumentException(
                     "L'adresse email est obligatoire."
@@ -41,7 +33,7 @@ public class UserService {
             );
         }
 
-        // 2. Normalisation de l'adresse email
+        // 2. Normaliser l'adresse email
         email = email.trim().toLowerCase(Locale.ROOT);
 
         if (!email.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) {
@@ -50,7 +42,7 @@ public class UserService {
             );
         }
 
-        // 3. Vérification du mot de passe
+        // 3. Vérifier le mot de passe
         if (password.length() < 12) {
             throw new IllegalArgumentException(
                     "Le mot de passe doit contenir au moins 12 caractères."
@@ -81,50 +73,14 @@ public class UserService {
         String passwordHash =
                 BCrypt.hashpw(password, BCrypt.gensalt(12));
 
-        // 7. Générer le jeton de vérification
-        String token = generateVerificationToken();
-
-        // 8. Hacher le jeton avant son stockage
-        String tokenHash = hashToken(token);
-
-        // 9. Définir une expiration de 30 minutes
-        LocalDateTime expiresAt =
-                LocalDateTime.now().plusMinutes(30);
-
-        // 10. Créer le compte et enregistrer le jeton
-        long userId = userRepository.createUserWithVerification(
+        // 7. Créer directement un compte actif
+        long userId = userRepository.createUser(
                 domainId,
                 email,
-                passwordHash,
-                tokenHash,
-                expiresAt
+                passwordHash
         );
 
-        // 11. Retourner les informations nécessaires à l'envoi du mail
-        return new RegistrationResult(userId, email, token);
-    }
-
-    private String generateVerificationToken() {
-
-        byte[] token = new byte[32];
-
-        secureRandom.nextBytes(token);
-
-        return Base64.getUrlEncoder()
-                .withoutPadding()
-                .encodeToString(token);
-    }
-
-    private String hashToken(String token)
-            throws NoSuchAlgorithmException {
-
-        MessageDigest digest =
-                MessageDigest.getInstance("SHA-256");
-
-        byte[] hash = digest.digest(
-                token.getBytes(StandardCharsets.UTF_8)
-        );
-
-        return HexFormat.of().formatHex(hash);
+        // 8. Retourner le résultat
+        return new RegistrationResult(userId, email);
     }
 }

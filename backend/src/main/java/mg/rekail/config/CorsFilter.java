@@ -15,7 +15,10 @@ public class CorsFilter implements ContainerResponseFilter {
             ContainerRequestContext request,
             ContainerResponseContext response
     ) throws IOException {
-
+        response.getHeaders().putSingle(
+                "Access-Control-Allow-Credentials",
+                "true"
+        );
         response.getHeaders().putSingle(
                 "Access-Control-Allow-Origin",
                 "http://localhost:5173"
