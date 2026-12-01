@@ -6,7 +6,7 @@ import {
     MessageCircleOff
 } from 'lucide-react'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { findContact } from '../../data/contacts'
 import Chat from './chat'
 import type { ChatMessage } from './chat'
@@ -28,6 +28,8 @@ type MessageProps = {
 
 function Message({ onClose, draft }: MessageProps) {
     const [recipient, setRecipient] = useState(draft?.recipient ?? '')
+    const [onlineStatus, setOnlineStatus] = useState<boolean | null>(null)
+    const [checkingStatus, setCheckingStatus] = useState(false)
     const [subject, setSubject] = useState(draft?.subject ?? '')
     const [content, setContent] = useState(draft?.content ?? '')
 
@@ -39,8 +41,71 @@ function Message({ onClose, draft }: MessageProps) {
     const [sending, setSending] = useState(false)
     const [sendStatus, setSendStatus] = useState('')
 
-    const contact = findContact(recipient)
-    const canCall = contact?.online === true
+    // Récupérer le statut réel du destinataire depuis le backend
+useEffect(() => {
+    const email = recipient.trim()
+
+    setOnlineStatus(null)
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        setCheckingStatus(false)
+        return
+    }
+
+    let cancelled = false
+
+    setCheckingStatus(true)
+
+    const timer = setTimeout(async () => {
+        try {
+            const response = await fetch(
+                `${API_URL}/auth/status?email=${encodeURIComponent(email)}`,
+                {
+                    method: 'GET',
+                    credentials: 'include',
+                    cache: 'no-store',
+                }
+            )
+
+            if (!response.ok) {
+                if (!cancelled) setOnlineStatus(null)
+                return
+            }
+
+            const data = await response.json()
+
+            if (!cancelled) {
+                setOnlineStatus(data.status === 'ONLINE')
+            }
+
+        } catch (error) {
+            console.error('Erreur de récupération du statut :', error)
+
+            if (!cancelled) setOnlineStatus(null)
+
+        } finally {
+            if (!cancelled) setCheckingStatus(false)
+        }
+    }, 400)
+
+    return () => {
+        cancelled = true
+        clearTimeout(timer)
+    }
+}, [recipient])
+
+// Conserver le nom des contacts connus
+const knownContact = findContact(recipient)
+
+const contact = recipient.trim()
+    ? {
+        name: knownContact?.name ?? recipient.trim().split('@')[0],
+        email: recipient.trim(),
+        online: onlineStatus === true,
+    }
+    : undefined
+
+const canCall = contact?.online === true
 
     // Le chat n'est possible que si la personne est en ligne
     const showChat = chatOpen && canCall && !!contact
@@ -255,23 +320,33 @@ function Message({ onClose, draft }: MessageProps) {
                         className="flex-1 bg-transparent text-sm text-slate-700 dark:text-slate-100 outline-none placeholder:text-slate-400"
                     />
 
-                    {contact && (
-                        <span className={`flex shrink-0 items-center gap-1.5 text-xs ${
-                            contact.online
-                                ? 'text-emerald-600 dark:text-emerald-400'
-                                : 'text-slate-400 dark:text-slate-500'
-                        }`}>
+{contact && (
+    <span className={`flex shrink-0 items-center gap-1.5 text-xs ${
+        checkingStatus
+            ? 'text-blue-500'
+            : onlineStatus === true
+                ? 'text-emerald-600 dark:text-emerald-400'
+                : 'text-slate-400 dark:text-slate-500'
+    }`}>
 
-                            <span className={`h-2 w-2 rounded-full ${
-                                contact.online
-                                    ? 'bg-emerald-500'
-                                    : 'bg-slate-400 dark:bg-slate-600'
-                            }`} />
+        <span className={`h-2 w-2 rounded-full ${
+            checkingStatus
+                ? 'bg-blue-500 animate-pulse'
+                : onlineStatus === true
+                    ? 'bg-emerald-500'
+                    : 'bg-slate-400 dark:bg-slate-600'
+        }`} />
 
-                            {contact.online ? 'En ligne' : 'Hors ligne'}
+        {checkingStatus
+            ? 'Vérification...'
+            : onlineStatus === true
+                ? 'En ligne'
+                : onlineStatus === false
+                    ? 'Hors ligne'
+                    : 'Statut indisponible'}
 
-                        </span>
-                    )}
+    </span>
+)}
 
                 </div>
 

@@ -130,7 +130,7 @@ function Register() {
                             onChange={(e) => setPassword(e.target.value)}
                             placeholder="Créer un mot de passe"
                             autoComplete="new-password"
-                            minLength={12}
+                            minLength={6}
                             className="w-full px-3 py-2.5 border border-slate-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 rounded-xl text-sm outline-none transition focus:border-[#4B34C8] focus:ring-4 focus:ring-[#4B34C8]/15"
                             required
                         />
@@ -148,7 +148,7 @@ function Register() {
                             onChange={(e) => setConfirmPassword(e.target.value)}
                             placeholder="Répéter le mot de passe"
                             autoComplete="new-password"
-                            minLength={12}
+                            minLength={6}
                             className="w-full px-3 py-2.5 border border-slate-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 rounded-xl text-sm outline-none transition focus:border-[#4B34C8] focus:ring-4 focus:ring-[#4B34C8]/15"
                             required
                         />

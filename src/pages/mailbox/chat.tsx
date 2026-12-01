@@ -45,9 +45,15 @@ function Chat({ contact, messages, onSend, onBackToMail }: ChatProps) {
                         <p className="text-sm font-semibold text-slate-700 dark:text-slate-100">
                             {contact.name}
                         </p>
-                        <p className="flex items-center gap-1.5 text-xs text-emerald-600 dark:text-emerald-400">
-                            <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                            En ligne
+                        <p className={`flex items-center gap-1.5 text-xs ${contact.online
+                                ? 'text-emerald-600 dark:text-emerald-400'
+                                : 'text-slate-400 dark:text-slate-500'
+                            }`}>
+                            <span className={`h-2 w-2 rounded-full ${contact.online
+                                    ? 'bg-emerald-500'
+                                    : 'bg-slate-400 dark:bg-slate-600'
+                                }`} />
+                            {contact.online ? 'En ligne' : 'Hors ligne'}
                         </p>
                     </div>
                 </div>

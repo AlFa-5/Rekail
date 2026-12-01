@@ -33,7 +33,24 @@ public class UserRepository {
 
         return OptionalLong.empty();
     }
+    // Mettre à jour le statut de connexion
+    public void updateStatus(long userId, String status) throws SQLException {
 
+        String sql = """
+        UPDATE virtual_users
+        SET status = ?
+        WHERE id = ?
+        """;
+
+        try (Connection connection = DatabaseConnection.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setString(1, status);
+            statement.setLong(2, userId);
+
+            statement.executeUpdate();
+        }
+    }
     public long createUser(
             long domainId,
             String email,
@@ -278,5 +295,31 @@ public class UserRepository {
                 connection.setAutoCommit(true);
             }
         }
+    }
+    // Récupérer le statut d'un utilisateur par son email
+    public Optional<String> findStatusByEmail(String email)
+            throws SQLException {
+
+        String sql = """
+        SELECT status
+        FROM virtual_users
+        WHERE LOWER(email) = LOWER(?)
+          AND active = TRUE
+        """;
+
+        try (Connection connection = DatabaseConnection.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setString(1, email.trim());
+
+            try (ResultSet result = statement.executeQuery()) {
+
+                if (result.next()) {
+                    return Optional.of(result.getString("status"));
+                }
+            }
+        }
+
+        return Optional.empty();
     }
 }

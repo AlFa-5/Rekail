@@ -45,9 +45,9 @@ public class UserService {
         }
 
         // 3. Vérifier le mot de passe
-        if (password.length() < 12) {
+        if (password.length() < 6) {
             throw new IllegalArgumentException(
-                    "Le mot de passe doit contenir au moins 12 caractères."
+                    "Le mot de passe doit contenir au moins 6 caractères."
             );
         }
 
