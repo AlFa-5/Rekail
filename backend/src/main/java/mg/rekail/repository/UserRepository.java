@@ -3,8 +3,8 @@ package mg.rekail.repository;
 
 import mg.rekail.config.DatabaseConnection;
 import mg.rekail.entity.VirtualUser;
-import java.util.OptionalLong;
 
+import java.util.OptionalLong;
 import java.sql.*;
 import java.util.Optional;
 
@@ -33,6 +33,7 @@ public class UserRepository {
 
         return OptionalLong.empty();
     }
+
     // Mettre à jour le statut de connexion
     public void updateStatus(long userId, String status) throws SQLException {
 
@@ -51,6 +52,7 @@ public class UserRepository {
             statement.executeUpdate();
         }
     }
+
     public long createUser(
             long domainId,
             String email,
@@ -296,6 +298,7 @@ public class UserRepository {
             }
         }
     }
+
     // Récupérer le statut d'un utilisateur par son email
     public Optional<String> findStatusByEmail(String email)
             throws SQLException {
@@ -321,5 +324,19 @@ public class UserRepository {
         }
 
         return Optional.empty();
+    }
+
+    // NOUVEAU : supprimer un utilisateur par son identifiant
+    public boolean deleteById(long userId) throws SQLException {
+
+        String sql = "DELETE FROM virtual_users WHERE id = ?";
+
+        try (Connection connection = DatabaseConnection.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setLong(1, userId);
+
+            return statement.executeUpdate() > 0;
+        }
     }
 }

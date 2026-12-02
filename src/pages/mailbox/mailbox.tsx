@@ -1,3 +1,4 @@
+
 import {
     ContactRound,
     Settings,
@@ -7,7 +8,9 @@ import {
     Send,
     MailOpen,
     Trash2,
-    Video
+    Video,
+    UserRound,
+    ChevronRight
 } from 'lucide-react'
 
 import { useState, useEffect, type ReactNode } from 'react'
@@ -31,6 +34,9 @@ function Mailbox() {
 
     const [dialOpen, setDialOpen] = useState(false)
     const [dialTo, setDialTo] = useState('')
+
+    // Menu paramètres
+    const [settingsOpen, setSettingsOpen] = useState(false)
 
     const navigate = useNavigate()
 
@@ -232,13 +238,56 @@ function Mailbox() {
                         <Video size={21} strokeWidth={1.8} />
                     </button>
 
-                    <button
-                        type="button"
-                        title="Paramètres"
-                        className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 dark:text-slate-300 transition hover:bg-white dark:hover:bg-slate-800 hover:text-[#4B34C8] dark:hover:text-[#A99BFF] hover:shadow-sm"
-                    >
-                        <Settings size={21} strokeWidth={1.8} />
-                    </button>
+                    {/* PARAMÈTRES */}
+                    <div className="relative">
+
+                        <button
+                            type="button"
+                            title="Paramètres"
+                            onClick={() => setSettingsOpen(!settingsOpen)}
+                            className={`flex h-10 w-10 items-center justify-center rounded-xl transition ${
+                                settingsOpen
+                                    ? 'bg-white text-[#4B34C8] shadow-sm dark:bg-slate-800 dark:text-[#A99BFF]'
+                                    : 'text-slate-500 hover:bg-white hover:text-[#4B34C8] dark:text-slate-300 dark:hover:bg-slate-800'
+                            }`}
+                        >
+                            <Settings size={21} strokeWidth={1.8} />
+                        </button>
+
+                        {/* MENU PARAMÈTRES */}
+                        {settingsOpen && (
+                            <div className="absolute right-14 top-0 z-50 w-56 rounded-xl border border-slate-200 bg-white p-2 shadow-xl dark:border-slate-700 dark:bg-slate-900">
+
+                                {/* PROFIL */}
+                                <button
+                                    type="button"
+                                    onClick={() => setSettingsOpen(false)}
+                                    className="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-3 text-sm text-slate-700 transition hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+                                >
+                                    <span className="flex items-center gap-3">
+                                        <UserRound size={19} />
+                                        Profil du compte
+                                    </span>
+                                    <ChevronRight size={17} />
+                                </button>
+
+                                {/* SUPPRESSION DU COMPTE */}
+                                <button
+                                    type="button"
+                                    onClick={() => setSettingsOpen(false)}
+                                    className="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-3 text-sm text-red-600 transition hover:bg-red-50 dark:hover:bg-red-500/10"
+                                >
+                                    <span className="flex items-center gap-3">
+                                        <Trash2 size={19} />
+                                        Suppression de compte
+                                    </span>
+                                    <ChevronRight size={17} />
+                                </button>
+
+                            </div>
+                        )}
+
+                    </div>
 
                 </section>
 
