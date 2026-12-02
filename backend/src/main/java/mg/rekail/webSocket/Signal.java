@@ -110,7 +110,6 @@ public class Signal {
                     .add("type", type)
                     .add("from", email);
 
-            // Transmettre les données WebRTC.
             if (input.containsKey("offer")) {
                 output.add("offer", input.getJsonObject("offer"));
             }
@@ -176,6 +175,20 @@ public class Signal {
         System.err.println(
                 "Erreur WebSocket : " + error.getMessage()
         );
+    }
+
+    // Vérifier si un utilisateur est connecté au WebSocket.
+    public static boolean isOnline(String email) {
+
+        if (email == null || email.isBlank()) {
+            return false;
+        }
+
+        String normalizedEmail = email.trim().toLowerCase();
+
+        Session socket = USERS.get(normalizedEmail);
+
+        return socket != null && socket.isOpen();
     }
 
     private void send(Session socket, String message) {

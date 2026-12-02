@@ -6,14 +6,15 @@ import jakarta.json.JsonObject;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.DELETE;
+import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
-import jakarta.ws.rs.GET;
-import jakarta.ws.rs.DELETE;
 
 import mg.rekail.dto.LoginRequest;
 import mg.rekail.dto.RegistrationResult;
@@ -24,8 +25,7 @@ import mg.rekail.service.UserService;
 import mg.rekail.exception.EmailAlreadyExistsException;
 import mg.rekail.exception.DomainNotFoundException;
 import mg.rekail.repository.UserRepository;
-
-import jakarta.ws.rs.QueryParam;
+import mg.rekail.webSocket.Signal;
 
 import java.util.Optional;
 
@@ -44,7 +44,6 @@ public class AuthController {
     @POST
     @Path("/register")
     public Response register(JsonObject request) {
-
         try {
             String email = request.getString("email", "");
             String password = request.getString("password", "");
@@ -63,38 +62,27 @@ public class AuthController {
                     .entity(response)
                     .build();
 
+        
         } catch (EmailAlreadyExistsException e) {
+        return Response.status(Response.Status.CONFLICT)
+            .entity(error("EMAIL_ALREADY_EXISTS", e.getMessage()))
+            .build();
 
-            return Response.status(Response.Status.CONFLICT)
-                    .entity(error(
-                            "EMAIL_ALREADY_EXISTS",
-                            e.getMessage()
-                    ))
-                    .build();
 
         } catch (DomainNotFoundException e) {
-
             return Response.status(Response.Status.BAD_REQUEST)
-                    .entity(error(
-                            "DOMAIN_NOT_FOUND",
-                            e.getMessage()
-                    ))
+                    .entity(error("DOMAIN_NOT_FOUND", e.getMessage()))
                     .build();
 
         } catch (IllegalArgumentException e) {
-
             return Response.status(Response.Status.BAD_REQUEST)
                     .entity(error(e.getMessage()))
                     .build();
 
         } catch (Exception e) {
-
             e.printStackTrace();
-
             return Response.status(Response.Status.INTERNAL_SERVER_ERROR)
-                    .entity(error(
-                            "Une erreur est survenue pendant l'inscription."
-                    ))
+                    .entity(error("Une erreur est survenue pendant l'inscription."))
                     .build();
         }
     }
@@ -105,7 +93,6 @@ public class AuthController {
             LoginRequest request,
             @Context HttpServletRequest httpRequest
     ) {
-
         try {
             if (request == null) {
                 return Response.status(Response.Status.BAD_REQUEST)
@@ -132,14 +119,14 @@ public class AuthController {
             // Passer le compte en ligne
             userRepository.updateStatus(user.getId(), "ONLINE");
 
-            // Invalider une éventuelle ancienne session.
+            // Invalider une éventuelle ancienne session
             HttpSession oldSession = httpRequest.getSession(false);
 
             if (oldSession != null) {
                 oldSession.invalidate();
             }
 
-            // Créer une nouvelle session authentifiée.
+            // Créer une nouvelle session authentifiée
             HttpSession session = httpRequest.getSession(true);
 
             session.setAttribute("userId", user.getId());
@@ -152,13 +139,11 @@ public class AuthController {
             // Expiration après 15 minutes d'inactivité
             session.setMaxInactiveInterval(15 * 60);
 
-            // Préparer la réponse utilisateur.
-            UserResponse userResponse =
-                    new UserResponse(
-                            user.getId(),
-                            user.getEmail(),
-                            user.getDisplayName()
-                    );
+            UserResponse userResponse = new UserResponse(
+                    user.getId(),
+                    user.getEmail(),
+                    user.getDisplayName()
+            );
 
             JsonObject response = Json.createObjectBuilder()
                     .add("success", true)
@@ -176,15 +161,12 @@ public class AuthController {
             return Response.ok(response).build();
 
         } catch (IllegalStateException e) {
-
             return Response.status(Response.Status.FORBIDDEN)
                     .entity(error(e.getMessage()))
                     .build();
 
         } catch (Exception e) {
-
             e.printStackTrace();
-
             return Response.status(Response.Status.INTERNAL_SERVER_ERROR)
                     .entity(error("Erreur pendant la connexion."))
                     .build();
@@ -196,7 +178,6 @@ public class AuthController {
     public Response currentUser(
             @Context HttpServletRequest httpRequest
     ) {
-
         HttpSession session = httpRequest.getSession(false);
 
         if (session == null) {
@@ -211,7 +192,6 @@ public class AuthController {
 
         if (!(userId instanceof Number)
                 || !(userEmail instanceof String)) {
-
             return Response.status(Response.Status.UNAUTHORIZED)
                     .entity(error("Session invalide."))
                     .build();
@@ -232,21 +212,18 @@ public class AuthController {
         return Response.ok(response).build();
     }
 
-    // NOUVEAU : SUPPRESSION DU COMPTE CONNECTÉ
+    // Suppression du compte connecté
     @DELETE
     @Path("/me")
     public Response deleteCurrentAccount(
             JsonObject request,
             @Context HttpServletRequest httpRequest
     ) {
-
         HttpSession session = httpRequest.getSession(false);
 
-        // Vérifier la session
-        if (session == null ||
-                !(session.getAttribute("userId") instanceof Number) ||
-                !(session.getAttribute("userEmail") instanceof String)) {
-
+        if (session == null
+                || !(session.getAttribute("userId") instanceof Number)
+                || !(session.getAttribute("userEmail") instanceof String)) {
             return Response.status(Response.Status.UNAUTHORIZED)
                     .entity(error("Vous devez être connecté."))
                     .build();
@@ -259,7 +236,6 @@ public class AuthController {
             String email =
                     (String) session.getAttribute("userEmail");
 
-            // Récupérer le mot de passe envoyé par React
             String password = request == null
                     ? ""
                     : request.getString("password", "");
@@ -270,19 +246,16 @@ public class AuthController {
                         .build();
             }
 
-            // Vérifier le mot de passe du compte connecté
             Optional<VirtualUser> authenticated =
                     authenticationService.authenticate(email, password);
 
             if (authenticated.isEmpty()
                     || authenticated.get().getId() != userId) {
-
                 return Response.status(Response.Status.UNAUTHORIZED)
                         .entity(error("Mot de passe incorrect."))
                         .build();
             }
 
-            // Supprimer le compte dans la base de données
             boolean deleted = userRepository.deleteById(userId);
 
             if (!deleted) {
@@ -291,7 +264,6 @@ public class AuthController {
                         .build();
             }
 
-            // Fermer la session après suppression
             session.invalidate();
 
             return Response.ok(
@@ -302,7 +274,6 @@ public class AuthController {
             ).build();
 
         } catch (Exception e) {
-
             e.printStackTrace();
 
             return Response.status(Response.Status.INTERNAL_SERVER_ERROR)
@@ -316,12 +287,10 @@ public class AuthController {
     public Response logout(
             @Context HttpServletRequest httpRequest
     ) {
-
         HttpSession session = httpRequest.getSession(false);
 
         try {
             if (session != null) {
-
                 Object userId = session.getAttribute("userId");
 
                 if (userId instanceof Number) {
@@ -342,11 +311,61 @@ public class AuthController {
             return Response.ok(response).build();
 
         } catch (Exception e) {
-
             e.printStackTrace();
 
             return Response.status(Response.Status.INTERNAL_SERVER_ERROR)
                     .entity(error("Erreur pendant la déconnexion."))
+                    .build();
+        }
+    }
+
+    @GET
+    @Path("/status")
+    public Response getUserStatus(
+            @QueryParam("email") String email,
+            @Context HttpServletRequest request
+    ) {
+        HttpSession session = request.getSession(false);
+
+        if (session == null
+                || !(session.getAttribute("userId") instanceof Number)) {
+            return Response.status(Response.Status.UNAUTHORIZED)
+                    .entity(error("Session non authentifiée."))
+                    .build();
+        }
+
+        if (email == null || email.isBlank()) {
+            return Response.status(Response.Status.BAD_REQUEST)
+                    .entity(error("Adresse email manquante."))
+                    .build();
+        }
+
+        try {
+            Optional<String> accountStatus =
+                    userRepository.findStatusByEmail(email.trim());
+
+            if (accountStatus.isEmpty()) {
+                return Response.status(Response.Status.NOT_FOUND)
+                        .entity(error("Utilisateur introuvable."))
+                        .build();
+            }
+
+            boolean online = Signal.isOnline(email);
+
+            return Response.ok(
+                    Json.createObjectBuilder()
+                            .add("success", true)
+                            .add("status", online ? "ONLINE" : "OFFLINE")
+                            .build()
+            ).build();
+
+        } catch (Exception e) {
+            e.printStackTrace();
+
+            return Response.serverError()
+                    .entity(error(
+                            "Erreur lors de la récupération du statut."
+                    ))
                     .build();
         }
     }
@@ -364,63 +383,5 @@ public class AuthController {
                 .add("errorCode", errorCode)
                 .add("message", message)
                 .build();
-    }
-
-    @GET
-    @Path("/status")
-    public Response getUserStatus(
-            @QueryParam("email") String email,
-            @Context HttpServletRequest request) {
-
-        HttpSession session = request.getSession(false);
-
-        // Vérifier que l'utilisateur est connecté
-        if (session == null ||
-                !(session.getAttribute("userId") instanceof Number)) {
-
-            return Response.status(Response.Status.UNAUTHORIZED)
-                    .entity(Json.createObjectBuilder()
-                            .add("success", false)
-                            .add("message", "Session non authentifiée.")
-                            .build())
-                    .build();
-        }
-
-        if (email == null || email.isBlank()) {
-            return Response.status(Response.Status.BAD_REQUEST)
-                    .entity(Json.createObjectBuilder()
-                            .add("success", false)
-                            .add("message", "Adresse email manquante.")
-                            .build())
-                    .build();
-        }
-
-        try {
-            Optional<String> status = userRepository.findStatusByEmail(email);
-
-            if (status.isEmpty()) {
-                return Response.status(Response.Status.NOT_FOUND)
-                        .entity(Json.createObjectBuilder()
-                                .add("success", false)
-                                .add("message", "Utilisateur introuvable.")
-                                .build())
-                        .build();
-            }
-
-            return Response.ok(Json.createObjectBuilder()
-                    .add("success", true)
-                    .add("status", status.get())
-                    .build()).build();
-
-        } catch (Exception e) {
-            e.printStackTrace();
-
-            return Response.serverError()
-                    .entity(Json.createObjectBuilder()
-                            .add("success", false)
-                            .add("message", "Erreur lors de la récupération du statut.")
-                            .build())
-                    .build();
-        }
     }
 }
