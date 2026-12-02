@@ -1,3 +1,5 @@
 node_modules/
 dist/
 backend/cookies.txt
+certs/rekail-key.pem
+certs/

@@ -13,7 +13,8 @@ import Chat from './chat'
 import type { ChatMessage } from './chat'
 
 // Adresse du backend Rekail
-const API_URL = 'http://192.168.88.19:8080/rekail_back/api'
+
+const API_URL = '/api'
 
 // Valeurs de départ du formulaire (utilisées pour répondre)
 export type Draft = {
@@ -25,9 +26,10 @@ export type Draft = {
 type MessageProps = {
     onClose: () => void
     draft?: Draft | null
+    onVideoCall: (email: string) => void
 }
 
-function Message({ onClose, draft }: MessageProps) {
+function Message({ onClose, draft, onVideoCall }: MessageProps) {
     const [recipient, setRecipient] = useState(draft?.recipient ?? '')
     const [onlineStatus, setOnlineStatus] = useState<boolean | null>(null)
     const [checkingStatus, setCheckingStatus] = useState(false)
@@ -244,7 +246,11 @@ useEffect(() => {
                     {/* BOUTON APPEL VIDÉO */}
                     <button
                         type="button"
-                        onClick={() => canCall && setInCall(true)}
+                        onClick={() => {
+                            if (canCall && contact) {
+                                onVideoCall(contact.email)
+                            }
+                        }}
                         disabled={!canCall}
                         title={callTitle}
                         aria-label={callTitle}

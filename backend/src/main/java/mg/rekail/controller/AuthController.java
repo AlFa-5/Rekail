@@ -23,6 +23,7 @@ import mg.rekail.exception.EmailAlreadyExistsException;
 import mg.rekail.exception.DomainNotFoundException;
 import mg.rekail.repository.UserRepository;
 import jakarta.ws.rs.QueryParam;
+import mg.rekail.webSocket.Signal;
 
 import java.util.Optional;
 
@@ -277,60 +278,75 @@ public class AuthController {
                     .add("message", message)
                     .build();
         }
-        @GET
-        @Path("/status")
-        public Response getUserStatus (
-                @QueryParam("email") String email,
-                @Context HttpServletRequest request){
 
-            HttpSession session = request.getSession(false);
+    @GET
+    @Path("/status")
+    public Response getUserStatus(
+            @QueryParam("email") String email,
+            @Context HttpServletRequest request) {
 
-            // Vérifier que l'utilisateur est connecté
-            if (session == null ||
-                    !(session.getAttribute("userId") instanceof Number)) {
-                return Response.status(Response.Status.UNAUTHORIZED)
+        HttpSession session = request.getSession(false);
+
+        // Vérifier que l'utilisateur demandeur est authentifié
+        if (session == null ||
+                !(session.getAttribute("userId") instanceof Number)) {
+
+            return Response.status(Response.Status.UNAUTHORIZED)
+                    .entity(Json.createObjectBuilder()
+                            .add("success", false)
+                            .add("message", "Session non authentifiée.")
+                            .build())
+                    .build();
+        }
+
+        if (email == null || email.isBlank()) {
+
+            return Response.status(Response.Status.BAD_REQUEST)
+                    .entity(Json.createObjectBuilder()
+                            .add("success", false)
+                            .add("message", "Adresse email manquante.")
+                            .build())
+                    .build();
+        }
+
+        try {
+
+            // Vérifier que le compte existe
+            Optional<String> accountStatus =
+                    userRepository.findStatusByEmail(email.trim());
+
+            if (accountStatus.isEmpty()) {
+
+                return Response.status(Response.Status.NOT_FOUND)
                         .entity(Json.createObjectBuilder()
                                 .add("success", false)
-                                .add("message", "Session non authentifiée.")
+                                .add("message", "Utilisateur introuvable.")
                                 .build())
                         .build();
             }
 
-            if (email == null || email.isBlank()) {
-                return Response.status(Response.Status.BAD_REQUEST)
-                        .entity(Json.createObjectBuilder()
-                                .add("success", false)
-                                .add("message", "Adresse email manquante.")
-                                .build())
-                        .build();
-            }
+            // Vérifier la connexion WebSocket réelle
+            boolean online = Signal.isOnline(email);
 
-            try {
-                Optional<String> status = userRepository.findStatusByEmail(email);
+            return Response.ok(
+                    Json.createObjectBuilder()
+                            .add("success", true)
+                            .add("status", online ? "ONLINE" : "OFFLINE")
+                            .build()
+            ).build();
 
-                if (status.isEmpty()) {
-                    return Response.status(Response.Status.NOT_FOUND)
-                            .entity(Json.createObjectBuilder()
-                                    .add("success", false)
-                                    .add("message", "Utilisateur introuvable.")
-                                    .build())
-                            .build();
-                }
+        } catch (Exception e) {
 
-                return Response.ok(Json.createObjectBuilder()
-                        .add("success", true)
-                        .add("status", status.get())
-                        .build()).build();
+            e.printStackTrace();
 
-            } catch (Exception e) {
-                e.printStackTrace();
-
-                return Response.serverError()
-                        .entity(Json.createObjectBuilder()
-                                .add("success", false)
-                                .add("message", "Erreur lors de la récupération du statut.")
-                                .build())
-                        .build();
-            }
+            return Response.serverError()
+                    .entity(Json.createObjectBuilder()
+                            .add("success", false)
+                            .add("message",
+                                    "Erreur lors de la récupération du statut.")
+                            .build())
+                    .build();
         }
     }
+
+}

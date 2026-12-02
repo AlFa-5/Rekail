@@ -11,7 +11,7 @@ import {
 import { useEffect, useState } from 'react'
 import type { Draft } from './message'
 
-const API_URL = 'http://192.168.88.19:8080/rekail_back/api'
+const API_URL = '/api'
 
 type Mail = {
     uid: number

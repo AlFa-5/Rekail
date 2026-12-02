@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { Search, Bell } from 'lucide-react'
 import ThemeToggle from '../../components/ThemeToggle'
 
-const API_URL = 'http://192.168.88.19:8080/rekail_back/api'
+const API_URL = '/api'
 
 interface User {
   id: number

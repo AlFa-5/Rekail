@@ -247,10 +247,14 @@ function Mailbox() {
             {/* FENÊTRE DE RÉDACTION */}
             {chatOpen && (
                 <Message
-                    key={draftKey}
-                    draft={draft}
-                    onClose={() => setChatOpen(false)}
-                />
+                key={draftKey}
+                draft={draft}
+                onClose={() => setChatOpen(false)}
+                onVideoCall={(email) => {
+                    video.call(email)
+                    setChatOpen(false)
+                }}
+            />
             )}
 
             {/* SAISIE DE L'ADRESSE À APPELER */}
