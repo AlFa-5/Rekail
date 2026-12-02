@@ -18,6 +18,7 @@ export function useVideoCall(myId) {
     const pendingIce = useRef([])
     const peerRef = useRef(null)
     const incomingOffer = useRef(null)
+    const onChatMessageRef = useRef(null)
 
     const statusRef = useRef('idle')
 
@@ -25,7 +26,7 @@ export function useVideoCall(myId) {
     const [peerId, setPeerId] = useState(null)
     const [localStream, setLocalStream] = useState(null)
     const [remoteStream, setRemoteStream] = useState(null)
-    const [error, setError] = useState(null)   
+    const [error, setError] = useState(null)
 
     // Gestion du statut
     const setStatus = useCallback((value) => {
@@ -219,6 +220,14 @@ export function useVideoCall(myId) {
 
                     case 'pong':
                         console.log('Heartbeat confirmé.')
+                        break
+                    case 'chat_message':
+                        console.log('Nouveau message Chat reçu :', msg)
+
+                        if (typeof onChatMessageRef.current === 'function') {
+                            onChatMessageRef.current(msg)
+                        }
+
                         break
 
                     // Appel entrant
@@ -556,7 +565,9 @@ export function useVideoCall(myId) {
 
         cleanup()
     }, [send, cleanup])
-
+    const setChatMessageHandler = useCallback((handler) => {
+        onChatMessageRef.current = handler
+    }, [])
     return {
         status,
         peerId,
@@ -568,7 +579,7 @@ export function useVideoCall(myId) {
         accept,
         reject,
         hangup,
-        cleanup
+        cleanup,
+        setChatMessageHandler
     }
 }
-    

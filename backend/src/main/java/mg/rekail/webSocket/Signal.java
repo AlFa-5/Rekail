@@ -11,12 +11,10 @@ import jakarta.websocket.Session;
 import jakarta.websocket.SendResult;
 import jakarta.websocket.server.ServerEndpoint;
 
-
 import jakarta.json.Json;
 import jakarta.json.JsonObject;
 import jakarta.json.JsonObjectBuilder;
 import jakarta.json.JsonReader;
-import jakarta.json.JsonValue;
 
 import java.io.StringReader;
 import java.io.StringWriter;
@@ -32,6 +30,16 @@ public class Signal {
 
     private static final Map<String, Session> USERS =
             new ConcurrentHashMap<>();
+
+    private static final Set<String> ALLOWED_TYPES = Set.of(
+            "offer",
+            "answer",
+            "ice",
+            "hangup",
+            "reject"
+    );
+
+    private String email;
 
     // ==========================================
     // VÉRIFICATION DE LA PRÉSENCE
@@ -59,15 +67,63 @@ public class Signal {
         return true;
     }
 
-    private static final Set<String> ALLOWED_TYPES = Set.of(
-            "offer",
-            "answer",
-            "ice",
-            "hangup",
-            "reject"
-    );
+    // ==========================================
+    // TRANSMISSION D'UN MESSAGE DEPUIS LE BACKEND
+    // ==========================================
 
-    private String email;
+    public static boolean sendToUser(
+            String recipientEmail,
+            JsonObject message
+    ) {
+
+        if (recipientEmail == null
+                || recipientEmail.isBlank()
+                || message == null) {
+
+            return false;
+        }
+
+        String normalizedEmail =
+                recipientEmail.trim().toLowerCase();
+
+        Session recipient = USERS.get(normalizedEmail);
+
+        if (recipient == null || !recipient.isOpen()) {
+
+            if (recipient != null) {
+                USERS.remove(normalizedEmail, recipient);
+            }
+
+            System.out.println(
+                    "Destinataire hors ligne : " + normalizedEmail
+            );
+
+            return false;
+        }
+
+        recipient.getAsyncRemote().sendText(
+                message.toString(),
+                (SendResult result) -> {
+
+                    if (result.isOK()) {
+
+                        System.out.println(
+                                "MESSAGE CHAT TRANSMIS À : "
+                                        + normalizedEmail
+                        );
+
+                    } else {
+
+                        System.err.println(
+                                "ÉCHEC TRANSMISSION CHAT : "
+                                        + result.getException()
+                        );
+                    }
+                }
+        );
+
+        return true;
+    }
 
     // ==========================================
     // CONNEXION UTILISATEUR
@@ -110,6 +166,7 @@ public class Signal {
 
         if (previous != null && previous.isOpen()
                 && previous != socket) {
+
             try {
                 previous.close();
             } catch (Exception e) {
@@ -133,7 +190,7 @@ public class Signal {
     }
 
     // ==========================================
-    // RÉCEPTION DES MESSAGES
+    // RÉCEPTION DES MESSAGES WEBSOCKET
     // ==========================================
 
     @OnMessage
@@ -149,7 +206,8 @@ public class Signal {
             // HEARTBEAT
             if ("ping".equals(type)) {
 
-                send(socket,
+                send(
+                        socket,
                         Json.createObjectBuilder()
                                 .add("type", "pong")
                                 .build()
@@ -177,7 +235,7 @@ public class Signal {
                 return;
             }
 
-            // VALIDATION DU MESSAGE
+            // VALIDATION DES ÉVÉNEMENTS VIDÉO
             if (!ALLOWED_TYPES.contains(type)) {
                 System.err.println("Type de message invalide : " + type);
                 return;
@@ -192,7 +250,7 @@ public class Signal {
                 return;
             }
 
-            // CONSTRUCTION DU MESSAGE DESTINÉ AU DESTINATAIRE
+            // CONSTRUCTION DU MESSAGE VIDÉO
             JsonObjectBuilder output = Json.createObjectBuilder()
                     .add("type", type)
                     .add("from", sender);
@@ -206,8 +264,10 @@ public class Signal {
             }
 
             if (input.containsKey("candidate")) {
-                JsonValue candidate = input.get("candidate");
-                output.add("candidate", candidate);
+                output.add(
+                        "candidate",
+                        input.get("candidate")
+                );
             }
 
             StringWriter writer = new StringWriter();
@@ -233,7 +293,8 @@ public class Signal {
                 );
 
                 if ("offer".equals(type)) {
-                    send(socket,
+                    send(
+                            socket,
                             Json.createObjectBuilder()
                                     .add("type", "unavailable")
                                     .add("from", to)
@@ -245,7 +306,7 @@ public class Signal {
                 return;
             }
 
-            // TRANSMISSION
+            // TRANSMISSION VIDÉO
             System.out.println("Transmission en cours...");
 
             send(recipient, outgoingMessage);
@@ -261,7 +322,48 @@ public class Signal {
             e.printStackTrace();
         }
     }
+    // ==========================================
+// NOTIFICATION D'UN NOUVEAU MESSAGE CHAT
+// ==========================================
 
+    public static void notifyChatMessage(
+            String recipientEmail,
+            String messageJson
+    ) {
+
+        if (recipientEmail == null || recipientEmail.isBlank()) {
+            return;
+        }
+
+        String recipient = recipientEmail.trim().toLowerCase();
+
+        Session socket = USERS.get(recipient);
+
+        if (socket == null || !socket.isOpen()) {
+            System.out.println(
+                    "CHAT : destinataire hors ligne : " + recipient
+            );
+            return;
+        }
+
+        System.out.println(
+                "CHAT : transmission du message à " + recipient
+        );
+
+        socket.getAsyncRemote().sendText(messageJson, result -> {
+
+            if (result.isOK()) {
+                System.out.println(
+                        "CHAT : message transmis à " + recipient
+                );
+            } else {
+                System.err.println(
+                        "CHAT : échec de transmission : "
+                                + result.getException()
+                );
+            }
+        });
+    }
     // ==========================================
     // FERMETURE CONNEXION
     // ==========================================
@@ -315,23 +417,26 @@ public class Signal {
             return;
         }
 
-        socket.getAsyncRemote().sendText(message, (SendResult result) -> {
+        socket.getAsyncRemote().sendText(
+                message,
+                (SendResult result) -> {
 
-            if (result.isOK()) {
+                    if (result.isOK()) {
 
-                System.out.println(
-                        "MESSAGE TRANSMIS À LA SESSION : "
-                                + socket.getId()
-                );
+                        System.out.println(
+                                "MESSAGE TRANSMIS À LA SESSION : "
+                                        + socket.getId()
+                        );
 
-            } else {
+                    } else {
 
-                System.err.println(
-                        "ÉCHEC TRANSMISSION WEBSOCKET : "
-                                + result.getException()
-                );
-            }
-        });
+                        System.err.println(
+                                "ÉCHEC TRANSMISSION WEBSOCKET : "
+                                        + result.getException()
+                        );
+                    }
+                }
+        );
     }
 
     // ==========================================

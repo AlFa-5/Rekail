@@ -131,27 +131,61 @@ useEffect(() => {
                 : `${contact.name} n'est pas en ligne : envoyez-lui un e-mail`
 
     // Envoyer un message dans le chat local
-    const sendChat = (text: string) => {
-        if (!contact) return
+    
+    // Envoyer un véritable message dans le Chat
+    const sendChat = async (text: string) => {
+        if (!contact || !text.trim()) return
 
-        const msg: ChatMessage = {
-            id: Date.now(),
-            mine: true,
-            text,
-            time: new Date().toLocaleTimeString('fr-FR', {
-                hour: '2-digit',
-                minute: '2-digit'
-            }),
+        try {
+            const response = await fetch(`${API_URL}/chat/send`, {
+                method: 'POST',
+                credentials: 'include',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    to: contact.email,
+                    content: text.trim(),
+                }),
+            })
+
+            const data = await response.json()
+
+            if (!response.ok || !data.success) {
+                throw new Error(
+                    data.message || "Échec de l'envoi du message."
+                )
+            }
+
+            const msg: ChatMessage = {
+                id: data.messageId,
+                mine: true,
+                text: data.content,
+                time: new Date().toLocaleTimeString('fr-FR', {
+                    hour: '2-digit',
+                    minute: '2-digit'
+                }),
+            }
+
+            setChats(prev => ({
+                ...prev,
+                [contact.email]: [
+                    ...(prev[contact.email] ?? []),
+                    msg
+                ]
+            }))
+
+        } catch (error) {
+            console.error("Erreur d'envoi du Chat :", error)
+
+            alert(
+                error instanceof Error
+                    ? error.message
+                    : "Impossible d'envoyer le message."
+            )
         }
-
-        setChats(prev => ({
-            ...prev,
-            [contact.email]: [
-                ...(prev[contact.email] ?? []),
-                msg
-            ]
-        }))
     }
+
 
     const callTitle = !recipient
         ? "Saisissez d'abord un destinataire"
@@ -299,11 +333,12 @@ useEffect(() => {
             {/* CHAT */}
             {showChat && contact && (
                 <Chat
-                    contact={contact}
-                    messages={chats[contact.email] ?? []}
-                    onSend={sendChat}
-                    onBackToMail={() => setChatOpen(false)}
-                />
+                contact={contact}
+                messages={chats[contact.email] ?? []}
+                onSend={sendChat}
+                onBackToMail={() => setChatOpen(false)}
+                onVideoCall={onVideoCall}
+            />
             )}
 
             {/* FORMULAIRE EMAIL */}
